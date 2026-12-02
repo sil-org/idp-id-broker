@@ -221,7 +221,7 @@
   },
   {
     "name": "symfony/http-client",
-    "version": "v7.4.7"
+    "version": "v7.4.25"
   },
   {
     "name": "symfony/http-client-contracts",
