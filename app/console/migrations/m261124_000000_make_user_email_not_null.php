@@ -18,7 +18,7 @@ class m261124_000000_make_user_email_not_null extends Migration
 
     public function safeDown()
     {
-        $this->addColumn('{{user}}', 'expires_on', $this->date()->null()->after('personal_email'));
-        $this->alterColumn('{{user}}', 'email', 'varchar(255) null');
+        echo "cannot reverse the removal of 'expires_on' from 'user' due to data loss";
+        return false;
     }
 }
