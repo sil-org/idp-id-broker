@@ -296,6 +296,33 @@ class EmailClientContext extends YiiContext
         Assert::count($email->getMessage()->getCc(), count($ccAddresses));
     }
 
+    #[When('we save an email with a bcc list longer than 255 characters')]
+    public function testSaveEmailWithLongBccList()
+    {
+        $bccAddresses = [];
+        for ($i = 1; $i <= 15; $i++) {
+            $bccAddresses[] = sprintf('mail-admin-%02d@subdomain.example.org', $i);
+        }
+        $bccAddress = implode(',', $bccAddresses);
+        Assert::greaterThan(strlen($bccAddress), 255);
+
+        $email = new Email();
+
+        $email->attributes = [
+            'to_address' => $this->stubToAddress,
+            'bcc_address' => $bccAddress,
+            'subject' => $this->stubSubject,
+            'text_body' => $this->stubTextBody,
+            'html_body' => $this->stubHtmlBody,
+        ];
+
+        Assert::true($email->save(), current($email->getFirstErrors()));
+
+        $email->refresh();
+        Assert::eq($bccAddress, $email->bcc_address);
+        Assert::count($email->getMessage()->getBcc(), count($bccAddresses));
+    }
+
     #[When('we send queued emails')]
     public function testSendQueuedEmails()
     {

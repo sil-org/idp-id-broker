@@ -1746,8 +1746,10 @@ components:
           description: 'recipient name to show with to_address'
           type: string
         cc_address:
+          description: 'one email address, or several separated by commas'
           type: string
         bcc_address:
+          description: 'one email address, or several separated by commas'
           type: string
         subject:
           type: string
@@ -1776,8 +1778,10 @@ components:
         to_name:
           type: string
         cc_address:
+          description: 'one email address, or several separated by commas'
           type: string
         bcc_address:
+          description: 'one email address, or several separated by commas'
           type: string
         subject:
           type: string

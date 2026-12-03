@@ -17,6 +17,7 @@ use Webmozart\Assert\Assert;
 use Behat\Step\Then;
 use Behat\Step\When;
 use Behat\Step\Given;
+use Behat\Hook\AfterScenario;
 use yii\log\Logger;
 
 class EmailContext extends YiiContext
@@ -77,6 +78,8 @@ class EmailContext extends YiiContext
     public const MANAGER_EMAIL = 'manager@example.com';
     public const RECOVERY_EMAIL = 'recovery@example.com';
     public const NO_MAIL_ADMINS_EMAIL = 'no_mail_admins@example.com';
+    public const ONE_BAD_MAIL_ADMIN_EMAIL = 'one_bad_mail_admin@example.com';
+    public const ONLY_BAD_MAIL_ADMINS_EMAIL = 'only_bad_mail_admins@example.com';
     public const PERSONAL_ONLY_EMAIL = 'personal_only@example.org';
 
 
@@ -882,15 +885,24 @@ class EmailContext extends YiiContext
 
     protected function assertEmailBcc($address)
     {
-        Assert::greaterThan(count($this->matchingFakeEmails), 0);
-        Assert::contains(current($this->matchingFakeEmails)['bcc_address'], $address, 'address not on bcc line');
+        Assert::contains($this->getBccAddress(), $address, 'address not on bcc line');
     }
 
     protected function getCcAddress(): string
     {
+        return $this->getFirstEmailField('cc_address');
+    }
+
+    protected function getBccAddress(): string
+    {
+        return $this->getFirstEmailField('bcc_address');
+    }
+
+    private function getFirstEmailField(string $field): string
+    {
         Assert::greaterThan(count($this->matchingFakeEmails), 0);
         $firstEmail = array_values($this->matchingFakeEmails)[0];
-        return $firstEmail['cc_address'] ?? '';
+        return $firstEmail[$field] ?? '';
     }
 
     protected function assertEmailCc($address)
@@ -903,10 +915,15 @@ class EmailContext extends YiiContext
         Assert::notContains($this->getCcAddress(), $address, 'address unexpectedly on cc line');
     }
 
-    protected function assertEmailHasNoCc()
+    protected function assertEmailNotBcc($address)
     {
-        $ccAddress = $this->getCcAddress();
-        Assert::isEmpty($ccAddress, 'expected no cc address, but found: ' . $ccAddress);
+        Assert::notContains($this->getBccAddress(), $address, 'address unexpectedly on bcc line');
+    }
+
+    protected function assertEmailHasNoBcc()
+    {
+        $bccAddress = $this->getBccAddress();
+        Assert::isEmpty($bccAddress, 'expected no bcc address, but found: ' . $bccAddress);
     }
 
     #[Then('a Method Verify email is sent to that method')]
@@ -1258,45 +1275,122 @@ class EmailContext extends YiiContext
         }
     }
 
-    #[Given('we are configured to CC mail admins on invite emails')]
-    public function weAreConfiguredToCcMailAdminsOnInviteEmails(): void
+    #[Given('we are configured to BCC mail admins on invite emails')]
+    public function weAreConfiguredToBccMailAdminsOnInviteEmails(): void
     {
-        \Yii::$app->params['accountMailAdminsCcOnInvite'] = true;
+        \Yii::$app->params['accountMailAdminsBccOnInvite'] = true;
     }
 
-    #[Given('we are configured NOT to CC mail admins on invite emails')]
-    public function weAreConfiguredNotToCcMailAdminsOnInviteEmails(): void
+    #[Given('we are configured NOT to BCC mail admins on invite emails')]
+    public function weAreConfiguredNotToBccMailAdminsOnInviteEmails(): void
     {
-        \Yii::$app->params['accountMailAdminsCcOnInvite'] = false;
+        \Yii::$app->params['accountMailAdminsBccOnInvite'] = false;
     }
 
-    #[Given('we are configured to CC :address as the mail admin fallback')]
-    public function weAreConfiguredToCcAsTheMailAdminFallback($address): void
+    #[Given('we are configured to BCC :address as the mail admin fallback')]
+    public function weAreConfiguredToBccAsTheMailAdminFallback($address): void
     {
-        \Yii::$app->params['accountMailAdminsCcFallback'] = $address;
+        \Yii::$app->params['accountMailAdminsBccFallback'] = $address;
     }
 
     #[When('that user whose account has no mail admins is created')]
     public function thatUserWhoseAccountHasNoMailAdminsIsCreated(): void
     {
+        $this->createUserMatchingMailAdminMock(self::NO_MAIL_ADMINS_EMAIL);
+    }
+
+    #[When('that user whose account has one invalid mail admin is created')]
+    public function thatUserWhoseAccountHasOneInvalidMailAdminIsCreated(): void
+    {
+        $this->createUserMatchingMailAdminMock(self::ONE_BAD_MAIL_ADMIN_EMAIL);
+    }
+
+    #[When('that user whose account has only invalid mail admins is created')]
+    public function thatUserWhoseAccountHasOnlyInvalidMailAdminsIsCreated(): void
+    {
+        $this->createUserMatchingMailAdminMock(self::ONLY_BAD_MAIL_ADMINS_EMAIL);
+    }
+
+    private function createUserMatchingMailAdminMock(string $mockEmail): void
+    {
         Assert::null($this->tempUser, 'The user should not have existed yet.');
-        // Unique address that still matches the "no mail admins" rule in the API mock.
-        $email = str_replace('@', '_' . uniqid() . '@', self::NO_MAIL_ADMINS_EMAIL);
+        // Unique address that still matches the same rule in the Mail Admin API mock.
+        $email = str_replace('@', '_' . uniqid() . '@', $mockEmail);
         $this->tempUser = $this->createNewUser(false, $email);
     }
 
-    #[Then('the email address :address should have been CCed')]
-    public function theEmailAddressShouldHaveBeenCced($address): void
+    #[Then('the invalid mail admin address :address should have been logged')]
+    public function theInvalidMailAdminAddressShouldHaveBeenLogged($address): void
     {
-        $this->assertEmailSent(EmailLog::MESSAGE_TYPE_INVITE, $this->tempUser->email);
-        $this->assertEmailCc($address);
+        \Yii::getLogger()->flush();
+        $matches = array_filter(
+            $this->fakeLogTarget->messages,
+            fn($message) => $message[1] === Logger::LEVEL_ERROR
+                && is_array($message[0])
+                && ($message[0]['action'] ?? null) === 'fetch mail admins'
+                && ($message[0]['mail_admin_email'] ?? null) === $address
+        );
+        Assert::notEmpty($matches, 'Expected an error log entry for invalid mail admin address ' . $address);
     }
 
-    #[Then('the email address :address should NOT have been CCed')]
-    public function theEmailAddressShouldNotHaveBeenCced($address): void
+    #[Then('the email address :address should have been BCCed, not CCed')]
+    public function theEmailAddressShouldHaveBeenBccedNotCced($address): void
     {
         $this->assertEmailSent(EmailLog::MESSAGE_TYPE_INVITE, $this->tempUser->email);
+        $this->assertEmailBcc($address);
         $this->assertEmailNotCc($address);
+    }
+
+    #[Then('the email address :address should NOT have been BCCed')]
+    public function theEmailAddressShouldNotHaveBeenBcced($address): void
+    {
+        $this->assertEmailSent(EmailLog::MESSAGE_TYPE_INVITE, $this->tempUser->email);
+        $this->assertEmailNotBcc($address);
+    }
+
+    /** @var string[] Names of environment variables changed by the current scenario */
+    private array $changedEnvVars = [];
+
+    #[AfterScenario]
+    public function restoreChangedEnvVars(): void
+    {
+        foreach ($this->changedEnvVars as $name => $originalValue) {
+            putenv($originalValue === false ? $name : $name . '=' . $originalValue);
+        }
+        $this->changedEnvVars = [];
+    }
+
+    private function setEnvVar(string $name, ?string $value): void
+    {
+        if (!array_key_exists($name, $this->changedEnvVars)) {
+            $this->changedEnvVars[$name] = getenv($name);
+        }
+        putenv($value === null ? $name : $name . '=' . $value);
+    }
+
+    #[Given('the environment variable :name is :value')]
+    public function theEnvironmentVariableIs($name, $value): void
+    {
+        $this->setEnvVar($name, $value);
+    }
+
+    #[Given('the environment variable :name is not set')]
+    public function theEnvironmentVariableIsNotSet($name): void
+    {
+        $this->setEnvVar($name, null);
+    }
+
+    #[Then('the :param param should be :expected')]
+    public function theParamShouldBe($param, $expected): void
+    {
+        $config = require \Yii::getAlias('@common/config/main.php');
+        $expectedValue = match ($expected) {
+            'true' => true,
+            'false' => false,
+            'empty' => '',
+            default => $expected,
+        };
+        Assert::same($config['params'][$param], $expectedValue);
     }
 
     #[Then('that user should exist')]
@@ -1353,11 +1447,11 @@ class EmailContext extends YiiContext
         $this->assertEmailCc($this->tempUser->personal_email);
     }
 
-    #[Then('the invite email should have no one CCed')]
-    public function theInviteEmailShouldHaveNoOneCced(): void
+    #[Then('the invite email should have no one BCCed')]
+    public function theInviteEmailShouldHaveNoOneBcced(): void
     {
         $this->assertEmailSent(EmailLog::MESSAGE_TYPE_INVITE, $this->tempUser->email);
-        $this->assertEmailHasNoCc();
+        $this->assertEmailHasNoBcc();
     }
 
 

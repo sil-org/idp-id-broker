@@ -288,8 +288,15 @@ return [
         ),
         'accountMailAdminsApiKey'       => Env::get('ACCOUNT_MAIL_ADMINS_API_KEY'),
         'accountMailAdminsApiUrl'       => Env::get('ACCOUNT_MAIL_ADMINS_API_URL'),
-        'accountMailAdminsCcFallback'   => Env::get('ACCOUNT_MAIL_ADMINS_CC_FALLBACK', ''),
-        'accountMailAdminsCcOnInvite'   => Env::get('ACCOUNT_MAIL_ADMINS_CC_ON_INVITE', false),
+        // The ACCOUNT_MAIL_ADMINS_CC_* names are deprecated; they're used only when the BCC ones aren't set.
+        'accountMailAdminsBccFallback'  => Env::get(
+            'ACCOUNT_MAIL_ADMINS_BCC_FALLBACK',
+            Env::get('ACCOUNT_MAIL_ADMINS_CC_FALLBACK', '')
+        ),
+        'accountMailAdminsBccOnInvite'  => Env::get(
+            'ACCOUNT_MAIL_ADMINS_BCC_ON_INVITE',
+            Env::get('ACCOUNT_MAIL_ADMINS_CC_ON_INVITE', false)
+        ),
         'authorizedRPOrigins'           => Env::getArray('RP_ORIGINS'),
         'authorizedTokens'              => Env::getArray('API_ACCESS_KEYS'),
         'contingentUserDuration'        => Env::get('CONTINGENT_USER_DURATION', '+4 weeks'),
