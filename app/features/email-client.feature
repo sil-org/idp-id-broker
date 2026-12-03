@@ -36,6 +36,10 @@ Feature: Email Client
     When we save an email with a cc list longer than 255 characters
     Then there is no error
 
+  Scenario: testSaveEmailWithLongBccList
+    When we save an email with a bcc list longer than 255 characters
+    Then there is no error
+
   Scenario: testGetMessageKeepsToNameAfterQueueing
     When we get a message for a queued email with a to name
     Then there is no error
