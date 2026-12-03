@@ -78,6 +78,8 @@ class EmailContext extends YiiContext
     public const MANAGER_EMAIL = 'manager@example.com';
     public const RECOVERY_EMAIL = 'recovery@example.com';
     public const NO_MAIL_ADMINS_EMAIL = 'no_mail_admins@example.com';
+    public const ONE_BAD_MAIL_ADMIN_EMAIL = 'one_bad_mail_admin@example.com';
+    public const ONLY_BAD_MAIL_ADMINS_EMAIL = 'only_bad_mail_admins@example.com';
     public const PERSONAL_ONLY_EMAIL = 'personal_only@example.org';
 
 
@@ -883,8 +885,7 @@ class EmailContext extends YiiContext
 
     protected function assertEmailBcc($address)
     {
-        Assert::greaterThan(count($this->matchingFakeEmails), 0);
-        Assert::contains(current($this->matchingFakeEmails)['bcc_address'], $address, 'address not on bcc line');
+        Assert::contains($this->getBccAddress(), $address, 'address not on bcc line');
     }
 
     protected function getCcAddress(): string
@@ -1295,10 +1296,41 @@ class EmailContext extends YiiContext
     #[When('that user whose account has no mail admins is created')]
     public function thatUserWhoseAccountHasNoMailAdminsIsCreated(): void
     {
+        $this->createUserMatchingMailAdminMock(self::NO_MAIL_ADMINS_EMAIL);
+    }
+
+    #[When('that user whose account has one invalid mail admin is created')]
+    public function thatUserWhoseAccountHasOneInvalidMailAdminIsCreated(): void
+    {
+        $this->createUserMatchingMailAdminMock(self::ONE_BAD_MAIL_ADMIN_EMAIL);
+    }
+
+    #[When('that user whose account has only invalid mail admins is created')]
+    public function thatUserWhoseAccountHasOnlyInvalidMailAdminsIsCreated(): void
+    {
+        $this->createUserMatchingMailAdminMock(self::ONLY_BAD_MAIL_ADMINS_EMAIL);
+    }
+
+    private function createUserMatchingMailAdminMock(string $mockEmail): void
+    {
         Assert::null($this->tempUser, 'The user should not have existed yet.');
-        // Unique address that still matches the "no mail admins" rule in the API mock.
-        $email = str_replace('@', '_' . uniqid() . '@', self::NO_MAIL_ADMINS_EMAIL);
+        // Unique address that still matches the same rule in the Mail Admin API mock.
+        $email = str_replace('@', '_' . uniqid() . '@', $mockEmail);
         $this->tempUser = $this->createNewUser(false, $email);
+    }
+
+    #[Then('the invalid mail admin address :address should have been logged')]
+    public function theInvalidMailAdminAddressShouldHaveBeenLogged($address): void
+    {
+        \Yii::getLogger()->flush();
+        $matches = array_filter(
+            $this->fakeLogTarget->messages,
+            fn($message) => $message[1] === Logger::LEVEL_ERROR
+                && is_array($message[0])
+                && ($message[0]['action'] ?? null) === 'fetch mail admins'
+                && ($message[0]['mail_admin_email'] ?? null) === $address
+        );
+        Assert::notEmpty($matches, 'Expected an error log entry for invalid mail admin address ' . $address);
     }
 
     #[Then('the email address :address should have been BCCed, not CCed')]

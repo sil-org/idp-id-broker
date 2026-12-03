@@ -65,6 +65,31 @@ Feature: Email
     Then an "invite" email should have been sent to them
       And the invite email should have no one BCCed
 
+  Scenario: Skip an invalid mail admin address and BCC the valid ones
+    Given we are configured to send invite emails
+      And we are configured to BCC mail admins on invite emails
+      And we are configured to BCC "google_admin@example.com" as the mail admin fallback
+      And a specific user does NOT exist
+      And I remove records of any emails that have been sent
+    When that user whose account has one invalid mail admin is created
+    Then an "invite" email should have been sent to them
+      And the email address "mailadmin@example.com" should have been BCCed, not CCed
+      And the email address "not-an-email-address" should NOT have been BCCed
+      And the email address "google_admin@example.com" should NOT have been BCCed
+      And the invalid mail admin address "not-an-email-address" should have been logged
+
+  Scenario: BCC the fallback address when all of the account's mail admin addresses are invalid
+    Given we are configured to send invite emails
+      And we are configured to BCC mail admins on invite emails
+      And we are configured to BCC "google_admin@example.com" as the mail admin fallback
+      And a specific user does NOT exist
+      And I remove records of any emails that have been sent
+    When that user whose account has only invalid mail admins is created
+    Then an "invite" email should have been sent to them
+      And the email address "google_admin@example.com" should have been BCCed, not CCed
+      And the email address "not-an-email-address" should NOT have been BCCed
+      And the invalid mail admin address "not-an-email-address" should have been logged
+
   Scenario Outline: Read the mail admin BCC settings, falling back to the deprecated CC names
     Given the environment variable "ACCOUNT_MAIL_ADMINS_BCC_ON_INVITE" <newOnInvite>
       And the environment variable "ACCOUNT_MAIL_ADMINS_CC_ON_INVITE" <oldOnInvite>
