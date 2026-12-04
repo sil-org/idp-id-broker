@@ -7,6 +7,7 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use common\components\Emailer;
 use common\helpers\MySqlDateTime;
+use common\models\Method;
 use common\models\Reset;
 use Webmozart\Assert\Assert;
 
@@ -177,6 +178,10 @@ class ResetContext extends UnitTestsContext
     #[Given('the user\'s primary email is also a password recovery email')]
     public function theUsersPrimaryEmailIsAlsoAPasswordRecoveryEmail(): void
     {
-        $this->createMethod($this->tempUser->email, 1, $this->tempUser);
+        // Validation rejects this now, but older rows exist, and a later change to `email` can make one.
+        $this->createMethod('placeholder@example.com', 1, $this->tempUser);
+        $method = Method::findOne(['user_id' => $this->tempUser->id, 'value' => 'placeholder@example.com']);
+        $method->updateAttributes(['value' => $this->tempUser->email]);
+        $this->tempUser->refresh();
     }
 }

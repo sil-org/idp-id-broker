@@ -844,7 +844,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: 'A model validation error occurred.'
+          description: >-
+            A model validation error occurred, such as a 'value' that is not a
+            valid email address or that matches the user's primary email
+            address (case-insensitive).
           content:
             application/json:
               schema:
