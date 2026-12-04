@@ -146,6 +146,20 @@ Feature: User
     And last_login_utc should be stored as now UTC
     And the only property to change should be last_login_utc
 
+  Scenario Outline: Reach per-user routes for a user whose employee_id contains a hyphen
+    Given the requester is authorized
+      And I add a user with an employee_id of "abc-123"
+    When I request "<resource>" be <action>
+    Then the response status code should be 200
+
+    Examples:
+      | resource                        | action    |
+      | /user/abc-123                   | retrieved |
+      | /user/abc-123                   | updated   |
+      | /user/abc-123/update-last-login | updated   |
+      | /user/abc-123/mfa               | retrieved |
+      | /user/abc-123/method            | retrieved |
+
   Scenario: Deactivate an existing user
     Given a record does not exist with an employee_id of "123"
       And the requester is authorized
