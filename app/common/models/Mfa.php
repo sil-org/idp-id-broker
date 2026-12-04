@@ -32,7 +32,8 @@ class Mfa extends MfaBase
 
     /**
      * Holds additional data about method, such as initialized authentication data
-     * needed for WebAuthn methods and number of remaining backup codes
+     * needed for WebAuthn methods, the list of WebAuthn credentials, and number of
+     * remaining backup codes
      * @var array
      */
     public array $data = [];
@@ -94,9 +95,19 @@ class Mfa extends MfaBase
             || $this->type === self::TYPE_RECOVERY) {
             $this->data += ['count' => count($this->mfaBackupcodes)];
         } elseif ($this->type === self::TYPE_WEBAUTHN) {
-            $webauthns = $this->mfaWebauthns;
-            foreach ($webauthns as $webauthn) {
-                $this->data[] = $webauthn->toArray(['id', 'label', 'last_used_utc', 'created_utc']);
+            $credentials = [];
+            foreach ($this->mfaWebauthns as $webauthn) {
+                $credentials[] = $webauthn->toArray(['id', 'label', 'last_used_utc', 'created_utc']);
+            }
+
+            /*
+             * In authentication responses, `data` is an object with the `publicKey` login options, so the
+             * credentials also go under their own key. The numbered entries are deprecated there and will be
+             * removed in v9. Elsewhere, `data` stays a plain list of the credentials.
+             */
+            $this->data = array_merge($this->data, $credentials);
+            if ($this->scenario === User::SCENARIO_AUTHENTICATE) {
+                $this->data['credentials'] = $credentials;
             }
         }
     }
