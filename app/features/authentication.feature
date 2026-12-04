@@ -310,3 +310,19 @@ Feature: Authentication
       | rightOrWrongPassword | containPublicKeyOrNot   |
       | wrong password       | not contain "publicKey" |
       | right password       | contain "publicKey"     |
+
+  Scenario Outline: Listing WebAuthn credentials in an authentication response
+    Given "shep_clark" has a valid WebAuthn MFA method
+      And I provide the following valid data:
+        | property  | value        |
+        | username  | shep_clark   |
+        | password  | 89ao7kah09o8u7akh098eu7hka089eu7    |
+      And we have the <rightOrWrongPassword> for the WebAuthn MFA API
+    When I request "/authentication" be created
+    Then the response status code should be 200
+      And the WebAuthn MFA option in the response should list its credentials under "credentials"
+
+    Examples:
+      | rightOrWrongPassword |
+      | wrong password       |
+      | right password       |

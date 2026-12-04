@@ -6,6 +6,7 @@ use Aws\DynamoDb\DynamoDbClient;
 use Behat\Behat\Hook\Scope\AfterScenarioScope;
 use Behat\Hook\AfterScenario;
 use Behat\Step\Given;
+use Behat\Step\Then;
 use common\models\Mfa;
 use common\models\User;
 use FeatureContext;
@@ -110,5 +111,29 @@ class AuthenticationContext extends FeatureContext
     public function weHaveTheRightPasswordForTheWebauthnMfaApi()
     {
         $this->setWebAuthnApiSecretTo(Env::get('MFA_API_SECRET'));
+    }
+
+    #[Then('the WebAuthn MFA option in the response should list its credentials under :key')]
+    public function theWebauthnMfaOptionShouldListItsCredentialsUnder(string $key)
+    {
+        $webauthnOptions = array_values(array_filter(
+            $this->getResponseProperty('mfa')['options'],
+            fn($option) => $option['type'] === Mfa::TYPE_WEBAUTHN
+        ));
+        Assert::count($webauthnOptions, 1, 'Expected exactly one WebAuthn MFA option in the response');
+        $data = $webauthnOptions[0]['data'];
+
+        Assert::keyExists($data, $key, 'WebAuthn MFA data is missing the "' . $key . '" property');
+        Assert::isList($data[$key]);
+        Assert::count($data[$key], 1);
+        $credential = $data[$key][0];
+        Assert::integer($credential['id']);
+        Assert::eq($credential['label'], 'Security Key-1');
+        Assert::keyExists($credential, 'created_utc');
+        Assert::keyExists($credential, 'last_used_utc');
+
+        // The deprecated numbered entries are still present, until v9
+        Assert::keyExists($data, 0, 'WebAuthn MFA data is missing the deprecated numbered entry');
+        Assert::eq($data[0], $credential);
     }
 }
