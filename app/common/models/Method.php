@@ -49,6 +49,11 @@ class Method extends MethodBase
                 ],
 
                 [
+                    'value', 'validateNotPrimaryEmail',
+                    'when' => fn() => $this->getIsNewRecord() || $this->isAttributeChanged('value'),
+                ],
+
+                [
                     ['created'], 'default', 'value' => MySqlDateTime::now(),
                 ],
 
@@ -71,6 +76,18 @@ class Method extends MethodBase
                 return Utils::getIso8601($model->created);
             },
         ];
+    }
+
+    /**
+     * A recovery method that is the user's own primary email adds nothing, so reject it. Only `email`
+     * counts: a user without one is reached at `personal_email`, which belongs in their methods.
+     */
+    public function validateNotPrimaryEmail(string $attribute): void
+    {
+        $primaryEmail = $this->user?->email;
+        if ($primaryEmail !== null && mb_strtolower($this->$attribute) === mb_strtolower($primaryEmail)) {
+            $this->addError($attribute, 'A recovery method cannot be the primary email address.');
+        }
     }
 
     public function isVerified()
