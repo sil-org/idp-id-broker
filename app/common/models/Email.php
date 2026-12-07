@@ -43,12 +43,12 @@ class Email extends EmailBase
                     'attempts_count', 'default', 'value' => 0,
                 ],
                 [
-                    ['to_address', 'bcc_address'],
+                    'to_address',
                     'email',
                     'message' => '{attribute} is not a valid email address: {value}',
                 ],
                 [
-                    'cc_address',
+                    ['cc_address', 'bcc_address'],
                     'validateCommaSeparatedEmails',
                 ],
                 [
@@ -62,8 +62,8 @@ class Email extends EmailBase
 
     /**
      * Validate an attribute that may hold one address or several comma-separated
-     * addresses (e.g. `cc_address`, which can CC the personal email plus the
-     * account's mail admins on an invite).
+     * addresses (e.g. `bcc_address`, which can BCC all of the account's mail
+     * admins on an invite).
      */
     public function validateCommaSeparatedEmails($attribute)
     {
@@ -227,7 +227,7 @@ class Email extends EmailBase
         }
 
         if ($this->bcc_address) {
-            $mailer->setBcc($this->bcc_address);
+            $mailer->setBcc($this->splitAddresses($this->bcc_address));
         }
 
 

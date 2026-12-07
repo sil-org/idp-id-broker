@@ -66,6 +66,7 @@ class EmailClient extends Component
             'id' => $email->id,
             'toAddress' => $email->to_address ?? self::NONE,
             'ccAddress' => $email->cc_address ?? self::NONE,
+            'bccAddress' => $email->bcc_address ?? self::NONE,
             'subject' => $email->subject ?? self::NONE,
             'send_after' => date('c', $email->send_after),
             'delay_seconds' => $email->delay_seconds,

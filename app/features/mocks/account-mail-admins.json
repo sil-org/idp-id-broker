@@ -43,6 +43,60 @@
           "callbacks": []
         },
         {
+          "uuid": "5b7e2d41-6c1a-4f0e-9a3b-2e8f4c6d1a01",
+          "body": "[\n  {\n    \"name\": \"Anne Admin\",\n    \"email\": \"mailadmin@example.com\"\n  },\n  {\n    \"name\": \"Bad Admin\",\n    \"email\": \"not-an-email-address\"\n  }\n]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Account with one invalid mail admin",
+          "headers": [],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "email",
+              "value": "one_bad_mail_admin",
+              "invert": false,
+              "operator": "regex"
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "7c9f4e63-8d2b-4a1f-b5c4-3f9a5d7e2b02",
+          "body": "[\n  {\n    \"name\": \"Bad Admin\",\n    \"email\": \"not-an-email-address\"\n  }\n]",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Account with only invalid mail admins",
+          "headers": [],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            {
+              "target": "query",
+              "modifier": "email",
+              "value": "only_bad_mail_admins",
+              "invert": false,
+              "operator": "regex"
+            }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
           "uuid": "3e10c039-f9e5-4f62-a573-480b633cec30",
           "body": "[\n  {\n    \"name\": \"Anne Admin\",\n    \"email\": \"mailadmin@example.com\"\n  }\n]",
           "latency": 0,

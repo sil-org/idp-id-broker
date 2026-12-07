@@ -797,6 +797,10 @@ class User extends UserBase
             if ($ccAddress !== '') {
                 $data['ccAddress'] = $ccAddress;
             }
+            $bccAddress = $this->getInviteBccAddress();
+            if ($bccAddress !== '') {
+                $data['bccAddress'] = $bccAddress;
+            }
             $emailer->trySendMessageTo(
                 EmailLog::MESSAGE_TYPE_INVITE,
                 $this,
@@ -815,35 +819,43 @@ class User extends UserBase
     }
 
     /**
-     * Build the CC for a new user's invite: the personal email (when applicable)
-     * plus, if enabled, the account's mail admins -- or the configured fallback
-     * when the Mail Admin lookup returns none.
+     * Build the CC for a new user's invite: the personal email, when applicable.
      *
-     * @return string Comma-separated CC addresses, or '' when there are none.
+     * @return string The CC address, or '' when there is none.
      */
     private function getInviteCcAddress(): string
     {
-        $ccAddresses = [];
         /*
          * If both `personal_email` and `email` are valid, this is a normal invite
          * scenario. Otherwise there's no need to CC, because `personal_email` will
          * be used for the 'to' address.
          */
         if ($this->personal_email && $this->email) {
-            $ccAddresses[] = $this->personal_email;
+            return $this->personal_email;
         }
-        if (\Yii::$app->params['accountMailAdminsCcOnInvite']) {
-            $mailAdminEmails = [];
-            if (!empty($this->email)) {
-                $mailAdminEmails = MailAdmin::getEmailsFor($this->email);
-            }
-            if (empty($mailAdminEmails)) {
-                $fallback = \Yii::$app->params['accountMailAdminsCcFallback'] ?? '';
-                $mailAdminEmails = $fallback === '' ? [] : [$fallback];
-            }
-            $ccAddresses = array_merge($ccAddresses, $mailAdminEmails);
+        return '';
+    }
+
+    /**
+     * Build the BCC for a new user's invite: if enabled, the account's mail
+     * admins -- or the configured fallback when the Mail Admin lookup returns none.
+     *
+     * @return string Comma-separated BCC addresses, or '' when there are none.
+     */
+    private function getInviteBccAddress(): string
+    {
+        if (!\Yii::$app->params['accountMailAdminsBccOnInvite']) {
+            return '';
         }
-        return implode(',', array_filter($ccAddresses));
+        $mailAdminEmails = [];
+        if (!empty($this->email)) {
+            $mailAdminEmails = MailAdmin::getEmailsFor($this->email);
+        }
+        if (empty($mailAdminEmails)) {
+            $fallback = \Yii::$app->params['accountMailAdminsBccFallback'] ?? '';
+            $mailAdminEmails = $fallback === '' ? [] : [$fallback];
+        }
+        return implode(',', array_filter($mailAdminEmails));
     }
 
     private function updatePassword(): bool
