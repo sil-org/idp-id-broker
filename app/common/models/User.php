@@ -1451,14 +1451,6 @@ class User extends UserBase
         Yii::warning($logAttributes);
     }
 
-    /**
-     * @return User[]
-     */
-    public static function getActiveUnlockedUsers()
-    {
-        return User::findAll(['active' => 'yes', 'locked' => 'no']);
-    }
-
     public static function exportToSheets()
     {
         Yii::info([
