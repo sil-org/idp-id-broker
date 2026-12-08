@@ -9,6 +9,7 @@ use common\components\MfaBackendTotp;
 use common\components\MfaBackendWebAuthn;
 use common\components\Monitor;
 use common\components\SesMailer;
+use common\components\SessionRevoker;
 use common\helpers\SentryHelper;
 use Sentry\Event;
 use Sil\JsonLog\target\JsonStreamTarget;
@@ -268,6 +269,11 @@ return [
             'heartbeatMethod' => Env::get('HEARTBEAT_METHOD'),
         ],
         'recovery' => ['class' => MfaBackendRecovery::class],
+        'sessionRevoker' => [
+            'class' => SessionRevoker::class,
+            'host' => Env::get('IDP_API_HOST'),
+            'apiKey' => Env::get('IDP_API_KEY'),
+        ],
         'totp' => ArrayHelper::merge(
             ['class' => MfaBackendTotp::class],
             $mfaTotpConfig

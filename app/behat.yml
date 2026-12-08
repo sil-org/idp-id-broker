@@ -59,6 +59,10 @@ default:
       paths:
         - "features/mysql-date-time.feature"
       contexts: [Sil\SilIdBroker\Behat\Context\MySqlDateTimeContext]
+    session_revoke_features:
+      paths:
+        - "features/session-revoke.feature"
+      contexts: [FeatureContext, Sil\SilIdBroker\Behat\Context\SessionRevokeContext]
     sentry_helper_unit_tests_features:
       paths:
         - "features/sentry-helper-unit-tests.feature"

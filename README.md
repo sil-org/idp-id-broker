@@ -71,6 +71,11 @@ simply the inverse of `active`.
 `active` is `yes` and `locked` is `no`. New users default to `active=yes` and
 `locked=no`, and both can be set when a user is created or updated.
 
+**Session revocation:** when an update changes `locked` to `yes` or `active`
+to `no`, the broker asks the IdP (ssp-base) to revoke the user's sessions.
+This happens only when `IDP_API_HOST` and `IDP_API_KEY` are set. If the call
+fails, the error is logged and the update still succeeds.
+
 **Only `active=no`** retires the account:
 
  - **No emails.** All email to the user, including password reset and
