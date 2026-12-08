@@ -31,7 +31,7 @@ Feature: Recovery Method API
     When I send a "GET" to "/method/{uid}" with a valid uid
     Then the response status code should be 200
       And the following data is returned:
-        | property      | value                 |
+        | property      | value                  |
         | value         | email@example.com  |
 
   Scenario: Create a new Method record
@@ -42,11 +42,11 @@ Feature: Recovery Method API
     When I request "/method/create" be created
     Then the response status code should be 200
       And the following data is returned:
-        | property      | value                 |
+        | property      | value                  |
         | value         | user123@example.org   |
       And a method record exists with a value of "user123@example.org"
       And the following method data should be stored:
-        | property              | value                 |
+        | property              | value                  |
         | value                 | user123@example.org   |
         | verified              | 0                     |
         | verification_attempts | 1                     |
@@ -54,7 +54,20 @@ Feature: Recovery Method API
 #    And verification_expires should be stored as ? UTC
 #    And created should be stored as now UTC
 
-### TODO: Try to create a method using the primary (or manager) address
+  Scenario Outline: Try to create a Method that matches the user's primary email
+    Given I provide the following valid data:
+        | property     | value     |
+        | employee_id  | 123       |
+        | value        | <value>   |
+    When I request "/method/create" be created
+    Then the response status code should be 422
+    When I request "/user/123/method" be retrieved
+    Then I should receive 0 records
+
+    Examples:
+      | value                  |
+      | john_smith@example.org |
+      | John_Smith@Example.org |
 
   Scenario: Resend a method verification
     Given user with employee id 123 has an unverified Method "unverified@example.com"
@@ -62,7 +75,7 @@ Feature: Recovery Method API
     Then the response status code should be 204
       And a method record exists with a value of "unverified@example.com"
       And the following method data should be stored:
-        | property              | value                 |
+        | property              | value                  |
         | verified              | 0                     |
 
   Scenario: Verify a Method
@@ -75,7 +88,7 @@ Feature: Recovery Method API
         | value         | unverified@example.com   |
       And a method record exists with a value of "unverified@example.com"
       And the following method data should be stored:
-        | property              | value                 |
+        | property              | value                  |
         | verified              | 1                     |
         | verification_code     | null                  |
         | verification_attempts | null                  |

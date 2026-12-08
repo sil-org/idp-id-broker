@@ -47,7 +47,9 @@ class User extends UserBase
     {
         parent::afterSave($insert, $changedAttributes);
 
-        if (array_key_exists('personal_email', $changedAttributes) && $this->personal_email !== $this->email) {
+        if (array_key_exists('personal_email', $changedAttributes)
+            && mb_strtolower($this->personal_email ?? '') !== mb_strtolower($this->email ?? '')
+        ) {
             $this->updateRecoveryMethods($insert, $changedAttributes['personal_email']);
         }
 
