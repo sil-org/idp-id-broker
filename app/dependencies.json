@@ -217,7 +217,7 @@
   },
   {
     "name": "symfony/filesystem",
-    "version": "v7.4.6"
+    "version": "v7.4.25"
   },
   {
     "name": "symfony/http-client",
@@ -253,7 +253,7 @@
   },
   {
     "name": "symfony/polyfill-mbstring",
-    "version": "v1.38.2"
+    "version": "v1.43.3"
   },
   {
     "name": "symfony/polyfill-php80",
