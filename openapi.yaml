@@ -62,7 +62,7 @@ paths:
     post:
       responses:
         '204':
-          description: 'Reset created if user exists. No system-level errors occurred.'
+          description: 'Reset created if the user exists, is active, and is not locked. No system-level errors occurred.'
         '401':
           description: 'Unauthorized'
           content:

@@ -95,6 +95,12 @@ class ResetContext extends UnitTestsContext
         Assert::notNull($this->reset, 'No reset record found');
     }
 
+    #[Then('no reset record exists for the user')]
+    public function noResetRecordExistsForTheUser(): void
+    {
+        Assert::null(Reset::findOne(['user_id' => $this->tempUser->id]), 'Found an unexpected reset record');
+    }
+
     #[Then('the reset record has a non-empty UUID')]
     public function theResetRecordHasANonEmptyUuid(): void
     {
