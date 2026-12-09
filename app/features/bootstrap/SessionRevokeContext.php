@@ -40,11 +40,14 @@ class SessionRevokeContext extends UnitTestsContext
         $stack = HandlerStack::create($this->mockHandler);
         $stack->push(Middleware::history($this->requestHistory));
 
-        Yii::$app->set('sessionRevoker', new SessionRevoker([
-            'host' => self::API_HOST,
-            'apiKey' => self::API_KEY,
-            'httpHandler' => $stack,
-        ]));
+        Yii::$app->set(
+            'sessionRevoker',
+            new SessionRevoker([
+                'host' => self::API_HOST,
+                'apiKey' => self::API_KEY,
+                'httpHandler' => $stack,
+            ])
+        );
         $this->theIdpApiWillRespondWithStatus(200);
     }
 
