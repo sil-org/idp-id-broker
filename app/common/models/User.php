@@ -53,9 +53,12 @@ class User extends UserBase
             $this->updateRecoveryMethods($insert, $changedAttributes['personal_email']);
         }
 
-        // In practice only idp-id-sync locks or deactivates users. Users are
-        // deleted only after being deactivated, and contingent users (which
-        // can expire on load) are deprecated, so those paths need no handling.
+        // In practice only idp-id-sync locks or deactivates users. Deleting a
+        // user who is still active also gets here, because beforeDelete()
+        // first saves active=no, so their sessions are revoked even if the
+        // delete then fails. Users are normally deleted only after being
+        // deactivated, and contingent users (which can expire on load) are
+        // deprecated, so neither path gets special handling.
         if (!$insert && $this->wasJustBlockedFromLogin($changedAttributes)) {
             Yii::$app->sessionRevoker->revokeSessionsFor($this->employee_id);
         }
