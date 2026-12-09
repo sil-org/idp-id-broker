@@ -77,6 +77,7 @@ class SessionRevoker extends Component
                 ],
                 'json' => ['employee_id' => $employeeId],
                 'http_errors' => false,
+                'allow_redirects' => false,
             ]);
         } catch (\Throwable $e) {
             Yii::error($logContext + [
