@@ -469,6 +469,46 @@ Feature: User
     Then the response status code should be 422
       And the property message should contain "invalid character(s) in Employee ID"
 
+  Scenario Outline: Attempt to create a new user with a username that contains whitespace
+    Given the requester is authorized
+      And the user store is empty
+      And I provide the following valid data:
+        | property     | value                 |
+        | employee_id  | 123                   |
+        | first_name   | Test                  |
+        | last_name    | User                  |
+        | email        | test_user@example.org |
+    But I provide an invalid username of <username>
+    When I request "/user" be created
+    Then the response status code should be 422
+      And the property message should contain "Username must not contain whitespace"
+      And a record does not exist with an employee_id of "123"
+
+    Examples:
+      | username       |
+      | "test user"    |
+      | " test_user"   |
+      | "test_user "   |
+
+  Scenario: Attempt to update a username to one that contains whitespace
+    Given the requester is authorized
+      And the user store is empty
+      And I provide the following valid data:
+        | property        | value                 |
+        | employee_id     | 123                   |
+        | first_name      | Established           |
+        | last_name       | User                  |
+        | username        | established_user      |
+        | email           | primary@example.com   |
+      And I request "/user" be created
+      And the response status code should be 200
+      And I provide the following valid data:
+        | property       | value                  |
+    But I provide an invalid username of "established user"
+    When I request "/user/123" be updated
+    Then the response status code should be 422
+      And the property message should contain "Username must not contain whitespace"
+
   Scenario: Retrieve all users
     Given the requester is authorized
       And the user store is empty

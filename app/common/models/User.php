@@ -317,6 +317,13 @@ class User extends UserBase
                 'message' => 'invalid character(s) in {attribute} {value}',
                 'on' => self::SCENARIO_NEW_USER,
             ],
+            [
+                'username',
+                'match',
+                'pattern' => '/^\S+$/uD',
+                'message' => '{attribute} must not contain whitespace',
+                'on' => [self::SCENARIO_NEW_USER, self::SCENARIO_UPDATE_USER],
+            ],
         ], parent::rules());
     }
 
