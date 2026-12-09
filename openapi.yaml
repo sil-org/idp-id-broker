@@ -1420,11 +1420,21 @@ components:
         email:
           type: string
         active:
+          description: >-
+            Changing this value to 'no' asks the IdP to revoke the user's
+            existing sessions if IDP_API_HOST and IDP_API_KEY are configured.
+            Revocation is best effort; a successful update does not guarantee
+            that the sessions were revoked.
           enum:
           - 'yes'
           - 'no'
           type: string
         locked:
+          description: >-
+            Changing this value to 'yes' asks the IdP to revoke the user's
+            existing sessions if IDP_API_HOST and IDP_API_KEY are configured.
+            Revocation is best effort; a successful update does not guarantee
+            that the sessions were revoked.
           enum:
           - 'yes'
           - 'no'
