@@ -53,7 +53,36 @@ class User extends UserBase
             $this->updateRecoveryMethods($insert, $changedAttributes['personal_email']);
         }
 
+        // In practice only idp-id-sync locks or deactivates users. Deleting a
+        // user who is still active also gets here, because beforeDelete()
+        // first saves active=no, so their sessions are revoked even if the
+        // delete then fails. Users are normally deleted only after being
+        // deactivated, and contingent users (which can expire on load) are
+        // deprecated, so neither path gets special handling.
+        if (!$insert && $this->wasJustBlockedFromLogin($changedAttributes)) {
+            Yii::$app->sessionRevoker->revokeSessionsFor($this->employee_id);
+        }
+
         $this->sendAppropriateMessages($insert, $changedAttributes);
+    }
+
+    /**
+     * Whether this save locked or deactivated a user who was previously
+     * unlocked or active, respectively.
+     *
+     * @param array $changedAttributes The old values of the attributes that changed.
+     */
+    private function wasJustBlockedFromLogin(array $changedAttributes): bool
+    {
+        $wasJustLocked = array_key_exists('locked', $changedAttributes)
+            && $changedAttributes['locked'] !== 'yes'
+            && $this->locked === 'yes';
+
+        $wasJustDeactivated = array_key_exists('active', $changedAttributes)
+            && $changedAttributes['active'] !== 'no'
+            && $this->active === 'no';
+
+        return $wasJustLocked || $wasJustDeactivated;
     }
 
     public function beforeDelete()
