@@ -482,7 +482,7 @@ Feature: User
     When I request "/user" be created
     Then the response status code should be 422
       And the property message should contain "Username must not contain whitespace"
-      And a record does not exist with an employee_id of "123"
+      And the user store is still empty
 
     Examples:
       | username       |
@@ -508,6 +508,31 @@ Feature: User
     When I request "/user/123" be updated
     Then the response status code should be 422
       And the property message should contain "Username must not contain whitespace"
+
+  Scenario: Update an existing user whose stored username already contains whitespace
+    Given the requester is authorized
+      And the user store is empty
+      And I provide the following valid data:
+        | property        | value                 |
+        | employee_id     | 123                   |
+        | first_name      | Established           |
+        | last_name       | User                  |
+        | username        | established_user      |
+        | email           | primary@example.com   |
+      And I request "/user" be created
+      And the response status code should be 200
+      And a record exists with an employee_id of "123"
+      And that user's username is stored without validation as "established user"
+      And I provide the following valid data:
+        | property        | value                 |
+        | first_name      | Updated               |
+        | username        | established user      |
+    When I request "/user/123" be updated
+    Then the response status code should be 200
+      And the following data is returned:
+        | property        | value                 |
+        | first_name      | Updated               |
+        | username        | established user      |
 
   Scenario: Retrieve all users
     Given the requester is authorized
