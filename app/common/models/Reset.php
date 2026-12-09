@@ -67,7 +67,7 @@ class Reset extends ResetBase
      */
     public static function create(User $user, bool $includeManager): void
     {
-        if ($user->isLocked()) {
+        if ($user->isLocked() || $user->active === 'no') {
             return;
         }
 
