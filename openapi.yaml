@@ -1635,6 +1635,7 @@ components:
           - $ref: '#/components/schemas/MfaDataBackupCode'
           - $ref: '#/components/schemas/MfaDataTotp'
           - $ref: '#/components/schemas/MfaDataWebAuthnList'
+          - $ref: '#/components/schemas/MfaDataWebAuthnAuthentication'
       required:
       - id
       - type
@@ -1675,11 +1676,33 @@ components:
           format: date-time
           type: string
     MfaDataWebAuthnList:
-      description: The data for WebAuthn authentication and a list of all a user's WebAuthn keys
+      description: >-
+        A list of all the WebAuthn credentials in a WebAuthn MFA option. In `POST /authentication`
+        responses, `data` is a `MfaDataWebAuthnAuthentication` object instead.
+      type: array
+      items:
+        $ref: '#/components/schemas/MfaDataWebAuthn'
+    MfaDataWebAuthnAuthentication:
+      description: >-
+        The data for WebAuthn authentication and a list of all the WebAuthn credentials in a WebAuthn MFA
+        option, as returned by `POST /authentication`.
+
+
+        Deprecated: each credential is also included under a numeric key ("0", "1", ...). These numbered
+        properties will be removed in v9; use `credentials` instead.
       type: object
       properties:
         publicKey:
           $ref: 'https://raw.githubusercontent.com/sil-org/serverless-mfa-api-go/refs/heads/main/openapi.yaml#/components/schemas/PublicKeyCredentialRequestOptions'
+        credentials:
+          description: >-
+            The WebAuthn credentials in this MFA option. Each `id` is the broker's `webauthnId`, not the
+            WebAuthn credential ID found in `publicKey.allowCredentials`.
+          type: array
+          items:
+            $ref: '#/components/schemas/MfaDataWebAuthn'
+      required:
+        - credentials
       additionalProperties:
         $ref: '#/components/schemas/MfaDataWebAuthn'
     WebauthnResponse:
