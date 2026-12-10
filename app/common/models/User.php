@@ -346,6 +346,19 @@ class User extends UserBase
                 'message' => 'invalid character(s) in {attribute} {value}',
                 'on' => self::SCENARIO_NEW_USER,
             ],
+            [
+                'username',
+                'match',
+                'pattern' => '/^\S+$/uD',
+                'message' => '{attribute} must not contain whitespace',
+                'on' => [self::SCENARIO_NEW_USER, self::SCENARIO_UPDATE_USER],
+                /*
+                 * Only check a username that is being set or changed, so existing users whose usernames
+                 * already contain whitespace can still be updated (including internal saves such as the
+                 * one in Mfa::afterSave) until their usernames are corrected.
+                 */
+                'when' => fn(self $model) => $model->isNewRecord || $model->isAttributeChanged('username'),
+            ],
         ], parent::rules());
     }
 
