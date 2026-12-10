@@ -7,6 +7,7 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use common\components\Emailer;
 use common\helpers\MySqlDateTime;
+use common\models\Method;
 use common\models\Reset;
 use Webmozart\Assert\Assert;
 
@@ -94,6 +95,12 @@ class ResetContext extends UnitTestsContext
         Assert::notNull($this->reset, 'No reset record found');
     }
 
+    #[Then('no reset record exists for the user')]
+    public function noResetRecordExistsForTheUser(): void
+    {
+        Assert::null(Reset::findOne(['user_id' => $this->tempUser->id]), 'Found an unexpected reset record');
+    }
+
     #[Then('the reset record has a non-empty UUID')]
     public function theResetRecordHasANonEmptyUuid(): void
     {
@@ -172,12 +179,24 @@ class ResetContext extends UnitTestsContext
     public function thereIsAUserWhosePrimaryEmailIsAlsoALowercaseRecoveryEmail($email): void
     {
         $this->tempUser = $this->createNewUserInDatabase('unit_test', ['email' => $email]);
-        $this->createMethod(mb_strtolower($email), 1, $this->tempUser);
+        $this->createMethodBypassingValidation(mb_strtolower($email));
     }
 
     #[Given('the user\'s primary email is also a password recovery email')]
     public function theUsersPrimaryEmailIsAlsoAPasswordRecoveryEmail(): void
     {
-        $this->createMethod($this->tempUser->email, 1, $this->tempUser);
+        $this->createMethodBypassingValidation($this->tempUser->email);
+    }
+
+    /**
+     * Give the temp user a verified recovery method matching their primary email. Validation
+     * rejects this now, but older rows exist, and a later change to `email` can make one.
+     */
+    private function createMethodBypassingValidation(string $value): void
+    {
+        $this->createMethod('placeholder@example.com', 1, $this->tempUser);
+        $method = Method::findOne(['user_id' => $this->tempUser->id, 'value' => 'placeholder@example.com']);
+        $method->updateAttributes(['value' => $value]);
+        $this->tempUser->refresh();
     }
 }

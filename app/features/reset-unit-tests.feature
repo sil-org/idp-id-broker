@@ -89,6 +89,22 @@ Feature: Password Reset
     And a "reset-on-behalf" email should be sent to "manager@example.com"
     And no other emails should be sent
 
+  Scenario Outline: Do not create a password reset for a user with active=<active> and locked=<locked>
+    Given there is a user in the database
+    And the user has no password recovery methods
+    And that user has a "manager_email" property value of "manager@example.com"
+    And that user has a "active" property value of "<active>"
+    And that user has a "locked" property value of "<locked>"
+    When the user requests a password reset with "include manager" enabled
+    Then no reset record exists for the user
+    And no other emails should be sent
+
+    Examples:
+      | active | locked |
+      | no     | no     |
+      | yes    | yes    |
+      | no     | yes    |
+
   Scenario: Verify a password reset
     Given there is a user in the database
     And the user has requested a password reset

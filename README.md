@@ -62,6 +62,43 @@ email.
 ## API Documentation
 The API is described by [openapi.yaml](openapi.yaml).
 
+## User `active` vs. `locked`
+A user has two independent `yes`/`no` flags, `active` and `locked`, and any
+combination of the two is valid. Both block login, but `locked` is not
+simply the inverse of `active`.
+
+**Shared behavior:** authentication (password or invite code) succeeds only if
+`active` is `yes` and `locked` is `no`. New users default to `active=yes` and
+`locked=no`, and both can be set when a user is created or updated.
+
+**Session revocation:** when an update changes `locked` to `yes` or `active`
+to `no`, the broker asks the IdP (ssp-base) to revoke the user's sessions.
+This happens only when `IDP_API_HOST` and `IDP_API_KEY` are set. If the call
+fails, the error is logged and the update still succeeds.
+
+**Only `active=no`** retires the account:
+
+ - **No emails.** All email to the user, including password reset and
+   recovery-method messages, is cancelled.
+ - **Deactivation time.** `deactivated_utc` is set when `active` changes from
+   `yes` to `no`.
+ - **Automatic deletion.** Inactive users are deleted once `last_changed_utc`
+   is older than `inactiveUserPeriod`.
+ - **Left out of** the abandoned-user report, the Google Sheets export, and
+   the delayed MFA emails (get backup codes, lost security key).
+ - **No "method removed" email** when a verified recovery method is deleted.
+
+**Only `locked=yes`** blocks access but keeps the account live:
+
+ - **No password reset.** A reset request creates no reset record. (For an
+   inactive user a reset record is created, but its emails are cancelled.)
+   Either way the API responds with `204`.
+ - **No password expiring/expired emails.** These are the only emails that skip
+   locked users.
+ - Otherwise a locked user is treated like any other active user: they still
+   receive other emails, appear in reports and exports, and are never deleted
+   automatically.
+
 ## Running tests interactively locally
 1. Run `make testcli` to build and start needed containers and drop you in a shell
 2. Run desired tests. Examples:

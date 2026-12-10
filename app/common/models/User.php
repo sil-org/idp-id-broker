@@ -47,11 +47,41 @@ class User extends UserBase
     {
         parent::afterSave($insert, $changedAttributes);
 
-        if (array_key_exists('personal_email', $changedAttributes) && $this->personal_email !== $this->email) {
+        if (array_key_exists('personal_email', $changedAttributes)
+            && mb_strtolower($this->personal_email ?? '') !== mb_strtolower($this->email ?? '')
+        ) {
             $this->updateRecoveryMethods($insert, $changedAttributes['personal_email']);
         }
 
+        // In practice only idp-id-sync locks or deactivates users. Deleting a
+        // user who is still active also gets here, because beforeDelete()
+        // first saves active=no, so their sessions are revoked even if the
+        // delete then fails. Users are normally deleted only after being
+        // deactivated, so that path gets no special handling.
+        if (!$insert && $this->wasJustBlockedFromLogin($changedAttributes)) {
+            Yii::$app->sessionRevoker->revokeSessionsFor($this->employee_id);
+        }
+
         $this->sendAppropriateMessages($insert, $changedAttributes);
+    }
+
+    /**
+     * Whether this save locked or deactivated a user who was previously
+     * unlocked or active, respectively.
+     *
+     * @param array $changedAttributes The old values of the attributes that changed.
+     */
+    private function wasJustBlockedFromLogin(array $changedAttributes): bool
+    {
+        $wasJustLocked = array_key_exists('locked', $changedAttributes)
+            && $changedAttributes['locked'] !== 'yes'
+            && $this->locked === 'yes';
+
+        $wasJustDeactivated = array_key_exists('active', $changedAttributes)
+            && $changedAttributes['active'] !== 'no'
+            && $this->active === 'no';
+
+        return $wasJustLocked || $wasJustDeactivated;
     }
 
     public function beforeDelete()
@@ -298,6 +328,19 @@ class User extends UserBase
                 'pattern' => '/^[\w\-]+$/',
                 'message' => 'invalid character(s) in {attribute} {value}',
                 'on' => self::SCENARIO_NEW_USER,
+            ],
+            [
+                'username',
+                'match',
+                'pattern' => '/^\S+$/uD',
+                'message' => '{attribute} must not contain whitespace',
+                'on' => [self::SCENARIO_NEW_USER, self::SCENARIO_UPDATE_USER],
+                /*
+                 * Only check a username that is being set or changed, so existing users whose usernames
+                 * already contain whitespace can still be updated (including internal saves such as the
+                 * one in Mfa::afterSave) until their usernames are corrected.
+                 */
+                'when' => fn(self $model) => $model->isNewRecord || $model->isAttributeChanged('username'),
             ],
         ], parent::rules());
     }
@@ -780,6 +823,10 @@ class User extends UserBase
             if ($ccAddress !== '') {
                 $data['ccAddress'] = $ccAddress;
             }
+            $bccAddress = $this->getInviteBccAddress();
+            if ($bccAddress !== '') {
+                $data['bccAddress'] = $bccAddress;
+            }
             $emailer->trySendMessageTo(
                 EmailLog::MESSAGE_TYPE_INVITE,
                 $this,
@@ -798,27 +845,32 @@ class User extends UserBase
     }
 
     /**
-     * Build the CC for a new user's invite: the personal email (when applicable)
-     * plus, if enabled, the account's mail admins -- or the configured fallback
-     * when the Mail Admin lookup returns none.
+     * Build the CC for a new user's invite: the personal email, when applicable.
      *
-     * @return string Comma-separated CC addresses, or '' when there are none.
+     * @return string The CC address, or '' when there is none.
      */
     private function getInviteCcAddress(): string
     {
-        $ccAddresses = [];
-        if ($this->personal_email) {
-            $ccAddresses[] = $this->personal_email;
+        return $this->personal_email ?? '';
+    }
+
+    /**
+     * Build the BCC for a new user's invite: if enabled, the account's mail
+     * admins -- or the configured fallback when the Mail Admin lookup returns none.
+     *
+     * @return string Comma-separated BCC addresses, or '' when there are none.
+     */
+    private function getInviteBccAddress(): string
+    {
+        if (!\Yii::$app->params['accountMailAdminsBccOnInvite']) {
+            return '';
         }
-        if (\Yii::$app->params['accountMailAdminsCcOnInvite']) {
-            $mailAdminEmails = MailAdmin::getEmailsFor($this->email);
-            if (empty($mailAdminEmails)) {
-                $fallback = \Yii::$app->params['accountMailAdminsCcFallback'] ?? '';
-                $mailAdminEmails = $fallback === '' ? [] : [$fallback];
-            }
-            $ccAddresses = array_merge($ccAddresses, $mailAdminEmails);
+        $mailAdminEmails = MailAdmin::getEmailsFor($this->email);
+        if (empty($mailAdminEmails)) {
+            $fallback = \Yii::$app->params['accountMailAdminsBccFallback'] ?? '';
+            $mailAdminEmails = $fallback === '' ? [] : [$fallback];
         }
-        return implode(',', array_filter($ccAddresses));
+        return implode(',', array_filter($mailAdminEmails));
     }
 
     private function updatePassword(): bool
@@ -1353,14 +1405,6 @@ class User extends UserBase
         }
 
         return MySqlDateTime::formatDateForHumans($pw->created_utc);
-    }
-
-    /**
-     * @return User[]
-     */
-    public static function getActiveUnlockedUsers()
-    {
-        return User::findAll(['active' => 'yes', 'locked' => 'no']);
     }
 
     public static function exportToSheets()

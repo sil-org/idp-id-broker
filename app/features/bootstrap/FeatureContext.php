@@ -383,6 +383,12 @@ class FeatureContext extends YiiContext
         Assert::same(strlen((string) $this->userFromDb->$property), $length);
     }
 
+    #[Given('that user\'s username is stored without validation as :username')]
+    public function thatUsersUsernameIsStoredWithoutValidationAs($username)
+    {
+        Assert::same($this->userFromDb->updateAttributes(['username' => $username]), 1);
+    }
+
     #[Given('/^a record does not exist with (?:a|an) (.*) of "?([^"]*)"?$/')]
     public function aUserDoesNotExist($property, $value)
     {

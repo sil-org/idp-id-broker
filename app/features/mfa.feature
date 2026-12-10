@@ -27,6 +27,7 @@ Feature: MFA
       | id            | *              |
       | last_used_utc | null           |
       | created_utc   | ISO 8601       |
+    And the response body should not contain "credentials"
 
   Scenario: Create new MFA record of type backupcode
     Given I provide the following valid data:

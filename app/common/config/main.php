@@ -9,6 +9,7 @@ use common\components\MfaBackendTotp;
 use common\components\MfaBackendWebAuthn;
 use common\components\Monitor;
 use common\components\SesMailer;
+use common\components\SessionRevoker;
 use common\helpers\SentryHelper;
 use Sentry\Event;
 use Sil\JsonLog\target\JsonStreamTarget;
@@ -268,6 +269,11 @@ return [
             'heartbeatMethod' => Env::get('HEARTBEAT_METHOD'),
         ],
         'recovery' => ['class' => MfaBackendRecovery::class],
+        'sessionRevoker' => [
+            'class' => SessionRevoker::class,
+            'host' => Env::get('IDP_API_HOST'),
+            'apiKey' => Env::get('IDP_API_KEY'),
+        ],
         'totp' => ArrayHelper::merge(
             ['class' => MfaBackendTotp::class],
             $mfaTotpConfig
@@ -288,8 +294,15 @@ return [
         ),
         'accountMailAdminsApiKey'       => Env::get('ACCOUNT_MAIL_ADMINS_API_KEY'),
         'accountMailAdminsApiUrl'       => Env::get('ACCOUNT_MAIL_ADMINS_API_URL'),
-        'accountMailAdminsCcFallback'   => Env::get('ACCOUNT_MAIL_ADMINS_CC_FALLBACK', ''),
-        'accountMailAdminsCcOnInvite'   => Env::get('ACCOUNT_MAIL_ADMINS_CC_ON_INVITE', false),
+        // The ACCOUNT_MAIL_ADMINS_CC_* names are deprecated; they're used only when the BCC ones aren't set.
+        'accountMailAdminsBccFallback'  => Env::get(
+            'ACCOUNT_MAIL_ADMINS_BCC_FALLBACK',
+            Env::get('ACCOUNT_MAIL_ADMINS_CC_FALLBACK', '')
+        ),
+        'accountMailAdminsBccOnInvite'  => Env::get(
+            'ACCOUNT_MAIL_ADMINS_BCC_ON_INVITE',
+            Env::get('ACCOUNT_MAIL_ADMINS_CC_ON_INVITE', false)
+        ),
         'authorizedRPOrigins'           => Env::getArray('RP_ORIGINS'),
         'authorizedTokens'              => Env::getArray('API_ACCESS_KEYS'),
         'emailQueueBatchSize'           => $emailQueueBatchSize,

@@ -4,6 +4,7 @@ namespace common\components;
 
 use common\helpers\ApiClient;
 use Yii;
+use yii\validators\EmailValidator;
 
 class MailAdmin
 {
@@ -12,7 +13,8 @@ class MailAdmin
      *
      * Returns an empty array when the feature is not configured or when the call
      * to Mail Admin fails, so that a Mail Admin outage never blocks the email that
-     * triggered the lookup.
+     * triggered the lookup. Invalid addresses are logged and left out, for the
+     * same reason.
      *
      * @param string $accountEmail The email address of the account whose mail admins to fetch.
      * @return string[] The mail admins' email addresses.
@@ -41,6 +43,21 @@ class MailAdmin
             return [];
         }
 
-        return array_column($mailAdmins, 'email');
+        $validator = new EmailValidator();
+        $emails = [];
+        foreach (array_column($mailAdmins, 'email') as $email) {
+            if (is_string($email) && $validator->validate($email)) {
+                $emails[] = $email;
+            } else {
+                Yii::error([
+                    'action' => 'fetch mail admins',
+                    'status' => 'error',
+                    'error' => 'skipping invalid mail admin email address',
+                    'account' => $accountEmail,
+                    'mail_admin_email' => $email,
+                ]);
+            }
+        }
+        return $emails;
     }
 }

@@ -139,6 +139,20 @@ Feature: User
     And last_login_utc should be stored as now UTC
     And the only property to change should be last_login_utc
 
+  Scenario Outline: Reach per-user routes for a user whose employee_id contains a hyphen
+    Given the requester is authorized
+      And I add a user with an employee_id of "abc-123"
+    When I request "<resource>" be <action>
+    Then the response status code should be 200
+
+    Examples:
+      | resource                        | action    |
+      | /user/abc-123                   | retrieved |
+      | /user/abc-123                   | updated   |
+      | /user/abc-123/update-last-login | updated   |
+      | /user/abc-123/mfa               | retrieved |
+      | /user/abc-123/method            | retrieved |
+
   Scenario: Deactivate an existing user
     Given a record does not exist with an employee_id of "123"
       And the requester is authorized
@@ -465,6 +479,71 @@ Feature: User
     Then the response status code should be 422
       And the property message should contain "invalid character(s) in Employee ID"
 
+  Scenario Outline: Attempt to create a new user with a username that contains whitespace
+    Given the requester is authorized
+      And the user store is empty
+      And I provide the following valid data:
+        | property     | value                 |
+        | employee_id  | 123                   |
+        | first_name   | Test                  |
+        | last_name    | User                  |
+        | email        | test_user@example.org |
+    But I provide an invalid username of <username>
+    When I request "/user" be created
+    Then the response status code should be 422
+      And the property message should contain "Username must not contain whitespace"
+      And the user store is still empty
+
+    Examples:
+      | username       |
+      | "test user"    |
+      | " test_user"   |
+      | "test_user "   |
+
+  Scenario: Attempt to update a username to one that contains whitespace
+    Given the requester is authorized
+      And the user store is empty
+      And I provide the following valid data:
+        | property        | value                 |
+        | employee_id     | 123                   |
+        | first_name      | Established           |
+        | last_name       | User                  |
+        | username        | established_user      |
+        | email           | primary@example.com   |
+      And I request "/user" be created
+      And the response status code should be 200
+      And I provide the following valid data:
+        | property       | value                  |
+    But I provide an invalid username of "established user"
+    When I request "/user/123" be updated
+    Then the response status code should be 422
+      And the property message should contain "Username must not contain whitespace"
+
+  Scenario: Update an existing user whose stored username already contains whitespace
+    Given the requester is authorized
+      And the user store is empty
+      And I provide the following valid data:
+        | property        | value                 |
+        | employee_id     | 123                   |
+        | first_name      | Established           |
+        | last_name       | User                  |
+        | username        | established_user      |
+        | email           | primary@example.com   |
+      And I request "/user" be created
+      And the response status code should be 200
+      And a record exists with an employee_id of "123"
+      And that user's username is stored without validation as "established user"
+      And I provide the following valid data:
+        | property        | value                 |
+        | first_name      | Updated               |
+        | username        | established user      |
+    When I request "/user/123" be updated
+    Then the response status code should be 200
+      And the following data is returned:
+        | property        | value                 |
+        | first_name      | Updated               |
+        | username        | established user      |
+
   Scenario: Retrieve all users
     Given the requester is authorized
       And the user store is empty
@@ -543,6 +622,22 @@ Feature: User
       | username        | shep_clark            |
       | email           | shep_clark@example.org|
       | personal_email  | shep_clark@example.org|
+    When I request "/user" be created
+    Then the response status code should be 200
+    And a record exists with an employee_id of "123"
+    And a method record does not exist with a value of "shep_clark@example.org"
+
+  Scenario: Add a user with personal email address same as primary except for case, expect a recovery method NOT to be added.
+    Given a record does not exist with an employee_id of "123"
+    And the requester is authorized
+    And I provide the following valid data:
+      | property        | value                 |
+      | employee_id     | 123                   |
+      | first_name      | Shep                  |
+      | last_name       | Clark                 |
+      | username        | shep_clark            |
+      | email           | shep_clark@example.org|
+      | personal_email  | Shep_Clark@Example.org|
     When I request "/user" be created
     Then the response status code should be 200
     And a record exists with an employee_id of "123"

@@ -22,53 +22,95 @@ Feature: Email
         | NOT to send   | already exists  | has           | gets a password    | should NOT  |
         | NOT to send   | already exists  | has           | has non-pw changes | should NOT  |
 
-  Scenario Outline: When to CC mail admins on invite emails
+  Scenario Outline: When to BCC mail admins on invite emails
     Given we are configured to send invite emails
-      And we are configured <ccConfig> mail admins on invite emails
+      And we are configured <bccConfig> mail admins on invite emails
       And a specific user does NOT exist
       And I remove records of any emails that have been sent
     When that user is created
     Then an "invite" email should have been sent to them
-      And the email address "mailadmin@example.com" <shouldOrNot> have been CCed
+      And the email address "mailadmin@example.com" <expectation>
 
     Examples:
-        | ccConfig  | shouldOrNot |
-        | to CC     | should      |
-        | NOT to CC | should NOT  |
+        | bccConfig  | expectation                      |
+        | to BCC     | should have been BCCed, not CCed |
+        | NOT to BCC | should NOT have been BCCed       |
 
-  Scenario: CC both the personal email and the mail admin on an invite
+  Scenario: CC the personal email and BCC the mail admin on an invite
     Given we are configured to send invite emails
-      And we are configured to CC mail admins on invite emails
+      And we are configured to BCC mail admins on invite emails
       And a specific user does NOT exist
       And I remove records of any emails that have been sent
     When that user is created with a personal email address
     Then an "invite" email should have been sent to them
-      And the email address "mailadmin@example.com" should have been CCed
+      And the email address "mailadmin@example.com" should have been BCCed, not CCed
       And the invite email should also CC the personal email
 
-  Scenario: CC the fallback address when the account has no mail admins
+  Scenario: BCC the fallback address when the account has no mail admins
     Given we are configured to send invite emails
-      And we are configured to CC mail admins on invite emails
-      And we are configured to CC "google_admin@example.com" as the mail admin fallback
+      And we are configured to BCC mail admins on invite emails
+      And we are configured to BCC "google_admin@example.com" as the mail admin fallback
       And a specific user does NOT exist
       And I remove records of any emails that have been sent
     When that user whose account has no mail admins is created
     Then an "invite" email should have been sent to them
-      And the email address "google_admin@example.com" should have been CCed
+      And the email address "google_admin@example.com" should have been BCCed, not CCed
 
-  Scenario: Do not CC anyone when there are no mail admins and no fallback is configured
+  Scenario: Do not BCC anyone when there are no mail admins and no fallback is configured
     Given we are configured to send invite emails
-      And we are configured to CC mail admins on invite emails
+      And we are configured to BCC mail admins on invite emails
       And a specific user does NOT exist
       And I remove records of any emails that have been sent
     When that user whose account has no mail admins is created
     Then an "invite" email should have been sent to them
-      And the invite email should have no one CCed
+      And the invite email should have no one BCCed
+
+  Scenario: Skip an invalid mail admin address and BCC the valid ones
+    Given we are configured to send invite emails
+      And we are configured to BCC mail admins on invite emails
+      And we are configured to BCC "google_admin@example.com" as the mail admin fallback
+      And a specific user does NOT exist
+      And I remove records of any emails that have been sent
+    When that user whose account has one invalid mail admin is created
+    Then an "invite" email should have been sent to them
+      And the email address "mailadmin@example.com" should have been BCCed, not CCed
+      And the email address "not-an-email-address" should NOT have been BCCed
+      And the email address "google_admin@example.com" should NOT have been BCCed
+      And the invalid mail admin address "not-an-email-address" should have been logged
+
+  Scenario: BCC the fallback address when all of the account's mail admin addresses are invalid
+    Given we are configured to send invite emails
+      And we are configured to BCC mail admins on invite emails
+      And we are configured to BCC "google_admin@example.com" as the mail admin fallback
+      And a specific user does NOT exist
+      And I remove records of any emails that have been sent
+    When that user whose account has only invalid mail admins is created
+    Then an "invite" email should have been sent to them
+      And the email address "google_admin@example.com" should have been BCCed, not CCed
+      And the email address "not-an-email-address" should NOT have been BCCed
+      And the invalid mail admin address "not-an-email-address" should have been logged
+
+  Scenario Outline: Read the mail admin BCC settings, falling back to the deprecated CC names
+    Given the environment variable "ACCOUNT_MAIL_ADMINS_BCC_ON_INVITE" <newOnInvite>
+      And the environment variable "ACCOUNT_MAIL_ADMINS_CC_ON_INVITE" <oldOnInvite>
+      And the environment variable "ACCOUNT_MAIL_ADMINS_BCC_FALLBACK" <newFallback>
+      And the environment variable "ACCOUNT_MAIL_ADMINS_CC_FALLBACK" <oldFallback>
+    Then the "accountMailAdminsBccOnInvite" param should be "<onInvite>"
+      And the "accountMailAdminsBccFallback" param should be "<fallback>"
+
+    Examples:
+        | newOnInvite | oldOnInvite | newFallback          | oldFallback          | onInvite | fallback        |
+        | is not set  | is not set  | is not set           | is not set           | false    | empty           |
+        | is "true"   | is not set  | is "new@example.com" | is not set           | true     | new@example.com |
+        | is not set  | is "true"   | is not set           | is "old@example.com" | true     | old@example.com |
+        | is ""       | is "true"   | is ""                | is "old@example.com" | true     | old@example.com |
+        | is "false"  | is "true"   | is "new@example.com" | is "old@example.com" | false    | new@example.com |
+        | is not set  | is "false"  | is "new@example.com" | is not set           | false    | new@example.com |
 
   Scenario: Still create the user when the invite email cannot be queued
     Given we are configured to send invite emails
-      And we are configured to CC mail admins on invite emails
-      And we are configured to CC "not-an-email-address" as the mail admin fallback
+      And we are configured to BCC mail admins on invite emails
+      And we are configured to BCC "not-an-email-address" as the mail admin fallback
       And a specific user does NOT exist
       And I remove records of any emails that have been sent
     When that user whose account has no mail admins is created
