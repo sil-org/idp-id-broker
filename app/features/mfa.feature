@@ -268,3 +268,69 @@ Feature: MFA
     When I request to delete the webauthn entry of the MFA with a webauthn_id of 999
     Then the response status code should be 403
       And 10 codes should be stored
+
+  Scenario: Update an MFA label under its owner's path
+    Given the user has a verified "backupcode" MFA
+      And I provide the following valid data:
+        | property    | value        |
+        | label       | A New Label  |
+    When I request that MFA at "/user/123/mfa/{id}" be updated
+    Then the response status code should be 200
+      And the property label should contain "A New Label"
+      And an MFA record exists for an employee_id of "123"
+      And the following MFA data should be stored:
+        | property  | value          |
+        | label     | A New Label    |
+
+  Scenario: Update a mfaWebauthn label under its owner's path
+    Given the user has a mfaWebauthn with a key_handle_hash of "KHH"
+      And I provide the following valid data:
+        | property    | value        |
+        | label       | A New Label  |
+    When I request that MFA at "/user/123/mfa/{id}/webauthn/{webauthnId}" be updated
+    Then the response status code should be 200
+      And the property label should contain "A New Label"
+      And the following mfaWebauthn data should be stored:
+        | property            | value           |
+        | label               | A New Label     |
+
+  Scenario: Verify a backupcode MFA code under its owner's path
+    Given the user has a verified "backupcode" MFA
+      And I provide one of the codes as the value
+    When I request that MFA at "/user/123/mfa/{id}/verify" be created
+    Then the response status code should be 200
+      And 9 codes should be stored
+
+  Scenario: Delete a backupcode MFA option under its owner's path
+    Given the user has a verified "backupcode" MFA
+    When I request that MFA at "/user/123/mfa/{id}" be deleted
+    Then the response status code should be 204
+      And the MFA record is not stored
+
+  # The MFA API test data has one deletable credential, which an earlier scenario uses,
+  # so this reaches the controller through a check that comes before the backend call.
+  Scenario: Try to delete the credential of a backupcode MFA under its owner's path
+    Given the user has a verified "backupcode" MFA
+    When I request that MFA at "/user/123/mfa/{id}/webauthn/999" be deleted
+    Then the response status code should be 403
+      And 10 codes should be stored
+
+  Scenario Outline: Attempt to act upon an MFA under another user's path
+    Given another user exists with employee id "456"
+      And the user has a verified "backupcode" MFA
+      And I provide the following valid data:
+        | property    | value      |
+        | employee_id | 123        |
+        | label       | My label   |
+        | value       | 123456     |
+    When I request that MFA at "/user/456/mfa/{id}<suffix>" be <action>
+    Then the response status code should be 404
+      And 10 codes should be stored
+
+    Examples:
+      | suffix      | action  |
+      |             | updated |
+      |             | deleted |
+      | /verify     | created |
+      | /webauthn/1 | updated |
+      | /webauthn/1 | deleted |
