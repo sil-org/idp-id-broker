@@ -134,7 +134,8 @@ Feature: User
     And I add a user with an employee_id of "123"
     And a record exists with an employee_id of "123"
     When I request "/user/123/update-last-login" be updated
-    Then the response status code should be "200"
+    Then the response status code should be "204"
+    And there is no response body
     And a record exists with an employee_id of "123"
     And last_login_utc should be stored as now UTC
     And the only property to change should be last_login_utc
@@ -143,15 +144,15 @@ Feature: User
     Given the requester is authorized
       And I add a user with an employee_id of "abc-123"
     When I request "<resource>" be <action>
-    Then the response status code should be 200
+    Then the response status code should be <status>
 
     Examples:
-      | resource                        | action    |
-      | /user/abc-123                   | retrieved |
-      | /user/abc-123                   | updated   |
-      | /user/abc-123/update-last-login | updated   |
-      | /user/abc-123/mfa               | retrieved |
-      | /user/abc-123/method            | retrieved |
+      | resource                        | action    | status |
+      | /user/abc-123                   | retrieved | 200    |
+      | /user/abc-123                   | updated   | 200    |
+      | /user/abc-123/update-last-login | updated   | 204    |
+      | /user/abc-123/mfa               | retrieved | 200    |
+      | /user/abc-123/method            | retrieved | 200    |
 
   Scenario: Deactivate an existing user
     Given a record does not exist with an employee_id of "123"

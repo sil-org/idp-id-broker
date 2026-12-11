@@ -237,22 +237,8 @@ paths:
   /user/{employee_id}/update-last-login:
     put:
       responses:
-        '200':
-          description: 'Successfully updated the last login time.'
-          content:
-            application/json:
-              schema:
-                example:
-                  employee_id: '12345'
-                  last_login_utc: '2024-09-18T12:34:56Z'
-                properties:
-                  employee_id:
-                    type: string
-                  last_login_utc:
-                    type: string
-                required:
-                - employee_id
-                - last_login_utc
+        '204':
+          description: 'Successfully updated the last login time. No response body.'
         '404':
           description: 'Not found. The user with the specified `employeeId` was not found.'
         '500':

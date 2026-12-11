@@ -86,7 +86,8 @@ class UserController extends BaseRestController
             return null;
         }
 
-        return ['employee_id' => $user->employee_id, 'last_login_utc' => $user->last_login_utc];
+        Yii::$app->response->statusCode = 204;
+        return null;
     }
 
     public function actionUpdatePassword(string $employeeId)
