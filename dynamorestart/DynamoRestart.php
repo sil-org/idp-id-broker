@@ -2,6 +2,7 @@
 require './vendor/autoload.php';
 
 use Aws\DynamoDb\DynamoDbClient as DynamoDbClient;
+use Aws\DynamoDb\Exception\DynamoDbException;
 
 const API_KEY_TABLE = "ApiKey";
 const API_KEY_VALUE = "10345678-1234-1234-1234-123456789012";
@@ -33,8 +34,8 @@ class DynamoRestart
         foreach ($tables as $table => $type) {
             try {
                 $this->client->deleteTable(['TableName' => $table]);
-            } catch (\Exception $e) {
-                if (!str_contains($e->getMessage(), "400 Bad Request")) {
+            } catch (DynamoDbException $e) {
+                if ($e->getAwsErrorCode() !== 'ResourceNotFoundException') {
                     throw $e;
                 }
             }
