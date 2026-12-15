@@ -5,7 +5,7 @@
   },
   {
     "name": "aws/aws-sdk-php",
-    "version": "3.374.1"
+    "version": "3.413.2"
   },
   {
     "name": "bower-asset/inputmask",
