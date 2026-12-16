@@ -34,8 +34,8 @@ class ExternalGroupsSync extends Component
 
             if (empty($appPrefix) || empty($googleSheetId) || empty($jsonAuthString)) {
                 Yii::error(sprintf(
-                    'Unable to do external-groups sync set %s: app-prefix (%s), '
-                    . 'Google Sheet ID (%s), or jsonAuthString (%s) was empty.',
+                    'Unable to do external-groups sync set %s: it requires an app-prefix, Google Sheet ID, '
+                    . 'and jsonAuthString. Got app-prefix (%s), Google Sheet ID (%s), jsonAuthString (%s).',
                     $i,
                     json_encode($appPrefix),
                     json_encode($googleSheetId),

@@ -15,7 +15,8 @@ use Yii;
 
 class GroupsExternalSyncContext extends GroupsExternalContext
 {
-    private const DUMMY_JSON_AUTH_STRING = '{"private_key":"dummy-private-key"}';
+    private const DUMMY_PRIVATE_KEY = 'dummy-private-key';
+    private const DUMMY_JSON_AUTH_STRING = '{"private_key":"' . self::DUMMY_PRIVATE_KEY . '"}';
 
     private string $errorsEmailRecipient = '';
 
@@ -86,14 +87,32 @@ class GroupsExternalSyncContext extends GroupsExternalContext
         ]);
     }
 
-    #[Then('a sync set error should have been logged without the Google credentials')]
-    public function aSyncSetErrorShouldHaveBeenLoggedWithoutTheGoogleCredentials()
+    #[When('I run a sync set that has a Google Sheet ID but no Google credentials')]
+    public function iRunASyncSetThatHasAGoogleSheetIdButNoGoogleCredentials()
+    {
+        ExternalGroupsSync::syncAllSets([
+            'set1AppPrefix' => 'ext-wiki',
+            'set1GoogleSheetId' => 'dummy-google-sheet-id',
+            'set1JsonAuthString' => '',
+        ]);
+    }
+
+    #[Then('a sync set error should have been logged saying the Google credentials are :state')]
+    public function aSyncSetErrorShouldHaveBeenLoggedSayingTheGoogleCredentialsAre($state)
     {
         Yii::getLogger()->flush();
         $loggedMessagesJson = $this->fakeLogTarget->getLoggedMessagesJson();
         Assert::contains($loggedMessagesJson, 'Unable to do external-groups sync set 1');
+        Assert::contains($loggedMessagesJson, "jsonAuthString ($state)");
+    }
+
+    #[Then('the Google credentials should not have been logged')]
+    public function theGoogleCredentialsShouldNotHaveBeenLogged()
+    {
+        Yii::getLogger()->flush();
+        $loggedMessagesJson = $this->fakeLogTarget->getLoggedMessagesJson();
         Assert::false(
-            str_contains($loggedMessagesJson, 'dummy-private-key'),
+            str_contains($loggedMessagesJson, self::DUMMY_PRIVATE_KEY),
             'The Google credentials were logged: ' . $loggedMessagesJson
         );
     }

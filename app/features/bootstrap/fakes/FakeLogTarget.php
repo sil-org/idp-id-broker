@@ -10,8 +10,9 @@ use yii\log\Target;
 class FakeLogTarget extends Target
 {
     /**
-     * Keep every message. The parent clears them on a final flush, which Yii also does when another target
-     * fails, so the first flush of a test run could lose the messages the test needs to examine.
+     * Keep every message for the test to examine. The parent clears them when it exports, which happens at
+     * `exportInterval` and whenever `$final` is true. Yii's Dispatcher passes `$final = true` when it reports
+     * that another target failed. Unlike the parent, this never adds a context message.
      */
     public function collect($messages, $final)
     {

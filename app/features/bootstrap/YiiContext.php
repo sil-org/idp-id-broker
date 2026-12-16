@@ -74,6 +74,16 @@ class YiiContext implements Context
         Yii::$app->log->targets[] = $this->fakeLogTarget;
     }
 
+    #[AfterScenario]
+    public function removeFakeLogTarget()
+    {
+        // Remove only this context's target, since a suite can have several contexts that each add one.
+        Yii::$app->log->targets = array_filter(
+            Yii::$app->log->targets,
+            fn($target) => $target !== $this->fakeLogTarget
+        );
+    }
+
     #[BeforeSuite]
     public static function loadYiiApp()
     {
