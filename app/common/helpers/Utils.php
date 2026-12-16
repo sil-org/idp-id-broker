@@ -34,6 +34,15 @@ class Utils
     }
 
     /**
+     * Remove secrets from a URL so it can be logged. A reset's uuid is the secret in the emailed link, and it
+     * stays usable if the request to verify it fails.
+     */
+    public static function redactUrl(string $url): string
+    {
+        return preg_replace('#(/reset/)[^/?]+#', '$1[redacted]', $url);
+    }
+
+    /**
      * Return human readable date time
      * @param int|string|null $timestamp Either a unix timestamp or a date in string format
      * @return string
