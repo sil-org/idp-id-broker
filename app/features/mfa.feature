@@ -301,6 +301,14 @@ Feature: MFA
     Then the response status code should be 200
       And 9 codes should be stored
 
+  Scenario: Verify a new MFA webauthn registration under its owner's path
+    Given the user has requested a new webauthn MFA
+      And I do not provide an employee_id
+    When I request that MFA at "/user/123/mfa/{id}/verify/registration" be created
+    Then the response status code should be 200
+      And the response body should contain "'type' => 'webauthn'"
+      And the response body should contain "'label' => 'Security Key'"
+
   Scenario: Delete a backupcode MFA option under its owner's path
     Given the user has a verified "backupcode" MFA
     When I request that MFA at "/user/123/mfa/{id}" be deleted
@@ -328,9 +336,11 @@ Feature: MFA
       And 10 codes should be stored
 
     Examples:
-      | suffix      | action  |
-      |             | updated |
-      |             | deleted |
-      | /verify     | created |
-      | /webauthn/1 | updated |
-      | /webauthn/1 | deleted |
+      | suffix               | action  |
+      |                      | updated |
+      |                      | deleted |
+      | /verify              | created |
+      | /verify/             | created |
+      | /verify/registration | created |
+      | /webauthn/1          | updated |
+      | /webauthn/1          | deleted |
