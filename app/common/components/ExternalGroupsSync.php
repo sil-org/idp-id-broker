@@ -39,7 +39,8 @@ class ExternalGroupsSync extends Component
                     $i,
                     json_encode($appPrefix),
                     json_encode($googleSheetId),
-                    json_encode($jsonAuthString),
+                    // This holds a private key, so never log its value.
+                    empty($jsonAuthString) ? 'empty' : 'set',
                 ));
             } else {
                 Yii::warning(sprintf(

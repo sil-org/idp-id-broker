@@ -153,3 +153,7 @@ Feature: Syncing a specific app-prefix of external groups with an external list
       And the following users should have the following external groups:
         | email                  | groups       |
         | john_smith@example.org | ext-wiki-two |
+
+  Scenario: Don't log the Google credentials when a sync set is missing its Google Sheet ID
+    When I run a sync set that has Google credentials but no Google Sheet ID
+    Then a sync set error should have been logged without the Google credentials

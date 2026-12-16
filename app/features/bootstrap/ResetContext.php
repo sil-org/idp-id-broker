@@ -10,6 +10,7 @@ use common\helpers\MySqlDateTime;
 use common\models\Method;
 use common\models\Reset;
 use Webmozart\Assert\Assert;
+use Yii;
 
 class ResetContext extends UnitTestsContext
 {
@@ -107,6 +108,18 @@ class ResetContext extends UnitTestsContext
         Assert::notEmpty($this->reset->uuid);
 
         $this->previousResetUuid = $this->reset->uuid;
+    }
+
+    #[Then('the reset creation should have been logged without the UUID')]
+    public function theResetCreationShouldHaveBeenLoggedWithoutTheUuid(): void
+    {
+        Yii::getLogger()->flush();
+        $loggedMessagesJson = $this->fakeLogTarget->getLoggedMessagesJson();
+        Assert::contains($loggedMessagesJson, 'create reset');
+        Assert::false(
+            str_contains($loggedMessagesJson, $this->reset->uuid),
+            'The reset UUID was logged: ' . $loggedMessagesJson
+        );
     }
 
     #[Then('the reset record has an expiry in the future')]

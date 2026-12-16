@@ -11,9 +11,12 @@ use Webmozart\Assert\Assert;
 use Behat\Step\Given;
 use Behat\Step\When;
 use Behat\Step\Then;
+use Yii;
 
 class GroupsExternalSyncContext extends GroupsExternalContext
 {
+    private const DUMMY_JSON_AUTH_STRING = '{"private_key":"dummy-private-key"}';
+
     private string $errorsEmailRecipient = '';
 
     /**
@@ -70,6 +73,28 @@ class GroupsExternalSyncContext extends GroupsExternalContext
             $this->externalGroupsLists[$appPrefix] ?? [],
             $this->errorsEmailRecipient,
             'dummy-google-sheet-id'
+        );
+    }
+
+    #[When('I run a sync set that has Google credentials but no Google Sheet ID')]
+    public function iRunASyncSetThatHasGoogleCredentialsButNoGoogleSheetId()
+    {
+        ExternalGroupsSync::syncAllSets([
+            'set1AppPrefix' => 'ext-wiki',
+            'set1GoogleSheetId' => '',
+            'set1JsonAuthString' => self::DUMMY_JSON_AUTH_STRING,
+        ]);
+    }
+
+    #[Then('a sync set error should have been logged without the Google credentials')]
+    public function aSyncSetErrorShouldHaveBeenLoggedWithoutTheGoogleCredentials()
+    {
+        Yii::getLogger()->flush();
+        $loggedMessagesJson = $this->fakeLogTarget->getLoggedMessagesJson();
+        Assert::contains($loggedMessagesJson, 'Unable to do external-groups sync set 1');
+        Assert::false(
+            str_contains($loggedMessagesJson, 'dummy-private-key'),
+            'The Google credentials were logged: ' . $loggedMessagesJson
         );
     }
 

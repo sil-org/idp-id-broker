@@ -8,6 +8,7 @@ Feature: Password Reset
     When the user requests a password reset
     Then a reset record exists for the user
     And the reset record has a non-empty UUID
+    And the reset creation should have been logged without the UUID
     And the reset record has an expiry in the future
 
   Scenario: Create a password reset for a user with no password recovery options

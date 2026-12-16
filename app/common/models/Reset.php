@@ -99,7 +99,8 @@ class Reset extends ResetBase
                 throw new Exception(implode(", ", $reset->getFirstErrors()));
             }
 
-            $params['reset_uuid'] = $reset->uuid;
+            // Don't log the uuid: it's the secret in the emailed link, so it's enough to reset the password.
+            $params['reset_id'] = $reset->id;
             Yii::info($params);
         }
 
