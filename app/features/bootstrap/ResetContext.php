@@ -11,6 +11,8 @@ use common\models\Method;
 use common\models\Reset;
 use Webmozart\Assert\Assert;
 use Yii;
+use yii\helpers\Json;
+use yii\web\Request;
 
 class ResetContext extends UnitTestsContext
 {
@@ -21,6 +23,8 @@ class ResetContext extends UnitTestsContext
     protected ?Reset $reset = null;
 
     protected int $emailCount = 0;
+
+    private array $logPrefix = [];
 
     #[Given('the user has a password recovery email :arg1')]
     public function theUserHasAPasswordRecoveryEmail($arg1): void
@@ -114,12 +118,39 @@ class ResetContext extends UnitTestsContext
     public function theResetCreationShouldHaveBeenLoggedWithoutTheUuid(): void
     {
         Yii::getLogger()->flush();
+        $creationLogs = array_filter(
+            array_column($this->fakeLogTarget->messages, 0),
+            fn($text) => is_array($text)
+                && ($text['action'] ?? null) === 'create reset'
+                && ($text['status'] ?? null) === 'success'
+                && ($text['reset_id'] ?? null) === $this->reset->id
+        );
         $loggedMessagesJson = $this->fakeLogTarget->getLoggedMessagesJson();
-        Assert::contains($loggedMessagesJson, 'create reset');
+        Assert::count($creationLogs, 1, 'Did not find the reset creation log entry: ' . $loggedMessagesJson);
         Assert::false(
             str_contains($loggedMessagesJson, $this->reset->uuid),
             'The reset UUID was logged: ' . $loggedMessagesJson
         );
+    }
+
+    #[When('the log prefix is generated for a request to :url')]
+    public function theLogPrefixIsGeneratedForARequestTo($url): void
+    {
+        $originalRequest = Yii::$app->request;
+        $request = new Request(['cookieValidationKey' => 'test', 'url' => $url]);
+        $request->headers->set('Authorization', 'Bearer test-consumer-abc123');
+        Yii::$app->set('request', $request);
+        try {
+            $this->logPrefix = Json::decode((Yii::$app->log->targets[0]->prefix)());
+        } finally {
+            Yii::$app->set('request', $originalRequest);
+        }
+    }
+
+    #[Then('the logged URL should be :url')]
+    public function theLoggedUrlShouldBe($url): void
+    {
+        Assert::same($this->logPrefix['url'], $url);
     }
 
     #[Then('the reset record has an expiry in the future')]

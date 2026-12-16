@@ -1,7 +1,7 @@
 Feature: SentryHelper Unit Tests
   As a developer
   I want to be able to use the SentryHelper
-  So that each kind of DB connection failure is grouped into one Sentry issue
+  So that each kind of DB connection failure is grouped into one Sentry issue, and secrets stay out of Sentry
 
   Scenario Outline: Testing grouping of DB connection errors
     Given I have a Sentry event with the <kind> "<text>"
@@ -17,3 +17,8 @@ Feature: SentryHelper Unit Tests
     Given I have a Sentry event with the exception "SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry 'a' for key 'b'"
     When I group DB connection errors
     Then the event should keep its default grouping
+
+  Scenario: Keep the reset UUID out of the request URL
+    Given I have a Sentry event for a request to "https://broker.example.org/reset/0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9/verify"
+    When I redact the request URL
+    Then the event should have the request URL "https://broker.example.org/reset/[redacted]/verify"

@@ -111,3 +111,14 @@ Feature: Password Reset
     And the user has requested a password reset
     When the user submits the reset for verification
     Then the reset will become expired
+
+  Scenario Outline: Keep the reset UUID out of logged URLs
+    When the log prefix is generated for a request to "<url>"
+    Then the logged URL should be "<loggedUrl>"
+
+    Examples:
+      | url                                                | loggedUrl                                    |
+      | /reset/0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9/verify | /reset/[redacted]/verify                     |
+      | /reset/0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9?a=b    | /reset/[redacted]?a=b                        |
+      | /reset                                             | /reset                                       |
+      | /user/12345/mfa?rpOrigin=https://example.org       | /user/12345/mfa?rpOrigin=https://example.org |
