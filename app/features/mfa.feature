@@ -313,8 +313,10 @@ Feature: MFA
       And 10 codes should be stored
 
     Examples:
-      | suffix      | action  |
-      |             | updated |
-      |             | deleted |
-      | /verify     | created |
-      | /webauthn/1 | deleted |
+      | suffix               | action  |
+      |                      | updated |
+      |                      | deleted |
+      | /verify              | created |
+      | /verify/registration | created |
+      | /webauthn/1          | updated |
+      | /webauthn/1          | deleted |
