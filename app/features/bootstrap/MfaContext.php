@@ -241,6 +241,27 @@ class MfaContext extends \FeatureContext
         $this->iRequestTheResourceBe('/mfa/' . $this->mfa->id . '/verify', self::CREATED);
     }
 
+    /**
+     * Request an existing MFA at a path with `{id}` for its id and `{webauthnId}` for its
+     * latest webauthn credential's id
+     */
+    #[When('I request that MFA at :resource be :action')]
+    public function iRequestThatMfaAtBe(string $resource, string $action): void
+    {
+        $this->iProvideAFieldQueryPropertyOfValue('rpOrigin', getenv('MFA_WEBAUTHN_rpId'));
+        $resource = str_replace('{id}', $this->mfa->id, $resource);
+        if (str_contains($resource, '{webauthnId}')) {
+            $resource = str_replace('{webauthnId}', $this->mfaWebauthn->id, $resource);
+        }
+        $this->iRequestTheResourceBe($resource, $action);
+    }
+
+    #[Given('I provide one of the codes as the value')]
+    public function iProvideOneOfTheCodesAsTheValue(): void
+    {
+        $this->setRequestBody('value', $this->backupCodes[0]);
+    }
+
     #[When('I request to verify the webauthn Mfa registration')]
     public function iRequestToVerifyTheWebauthnMfaRegistration()
     {

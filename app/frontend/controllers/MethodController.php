@@ -43,13 +43,14 @@ class MethodController extends BaseRestController
     /**
      * Retrieve the Method record referenced by the uid and employee_id
      * @param string $uid
+     * @param string|null $employeeId From the path, or null to read it from the request body (deprecated)
      * @param bool $verifiedOnly Limit query to verified methods only
      * @return Method
      * @throws NotFoundHttpException
      */
-    protected function getRequestedMethod($uid, $verifiedOnly = false)
+    protected function getRequestedMethod($uid, ?string $employeeId, $verifiedOnly = false)
     {
-        $employeeId = \Yii::$app->request->getBodyParam('employee_id');
+        $employeeId ??= \Yii::$app->request->getBodyParam('employee_id');
 
         $user = User::findOne(['employee_id' => $employeeId]);
 
@@ -73,12 +74,13 @@ class MethodController extends BaseRestController
     /**
      * View single Recovery Method
      * @param string $uid
+     * @param string|null $employeeId From the path, or null to read it from the request body (deprecated)
      * @return Method
      * @throws NotFoundHttpException
      */
-    public function actionView($uid)
+    public function actionView($uid, ?string $employeeId = null)
     {
-        return $this->getRequestedMethod($uid, true);
+        return $this->getRequestedMethod($uid, $employeeId, true);
     }
 
     /**
@@ -189,14 +191,15 @@ class MethodController extends BaseRestController
      * Delete method
      *
      * @param string $uid
+     * @param string|null $employeeId From the path, or null to read it from the request body (deprecated)
      * @return \stdClass
      * @throws NotFoundHttpException
      * @throws ServerErrorHttpException
      * @throws \Throwable
      */
-    public function actionDelete($uid)
+    public function actionDelete($uid, ?string $employeeId = null)
     {
-        $method = $this->getRequestedMethod($uid);
+        $method = $this->getRequestedMethod($uid, $employeeId);
 
         if (!$method->delete()) {
             throw new ServerErrorHttpException('Unable to delete method', 1540673326);
@@ -208,14 +211,15 @@ class MethodController extends BaseRestController
 
     /**
      * @param string $uid
+     * @param string|null $employeeId From the path, or null to read it from the request body (deprecated)
      * @return \stdClass
      * @throws NotFoundHttpException
      * @throws BadRequestHttpException
      * @throws \Exception
      */
-    public function actionResend($uid)
+    public function actionResend($uid, ?string $employeeId = null)
     {
-        $method = $this->getRequestedMethod($uid);
+        $method = $this->getRequestedMethod($uid, $employeeId);
 
         if ($method->isVerified()) {
             throw new BadRequestHttpException(\Yii::t('app', 'Method already verified'));
