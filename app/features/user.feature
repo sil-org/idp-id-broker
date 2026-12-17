@@ -191,6 +191,13 @@ Feature: User
       | /user/123           | updated   |
       | /user/123/password  | updated   |
 
+  Scenario: Attempt to update the last login of a user that does not exist
+    Given a record does not exist with an employee_id of "123"
+      And the requester is authorized
+    When I request "/user/123/update-last-login" be updated
+    Then the response status code should be 404
+      And the user store is still empty
+
 #TODO: consider creating a new security.feature file for all these security-related tests.
 #TODO: need to think through tests for API_ACCESS_KEYS config, i.e., need tests for ApiConsumer
   Scenario Outline: Attempt to act upon a user as an unauthorized user
