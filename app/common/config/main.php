@@ -11,6 +11,7 @@ use common\components\Monitor;
 use common\components\SesMailer;
 use common\components\SessionRevoker;
 use common\helpers\SentryHelper;
+use common\helpers\Utils;
 use Sentry\Event;
 use Sil\JsonLog\target\JsonStreamTarget;
 use Sil\PhpEnv\Env;
@@ -85,7 +86,7 @@ $logPrefix = function () use ($version) {
         $prefixData['id'] = substr($request->headers['Authorization'], 7, 16) ?: 'unknown';
         $prefixData['ip'] = $request->getUserIP();
         $prefixData['method'] = $request->getMethod();
-        $prefixData['url'] = $request->getUrl();
+        $prefixData['url'] = Utils::redactUrl($request->getUrl());
     } elseif ($request instanceof \yii\console\Request) {
         $prefixData['id'] = '(console)';
     }
@@ -255,6 +256,7 @@ return [
                         'before_send' => function (Event $event) use ($idpName): ?Event {
                             $event->setExtra(['idp' => $idpName]);
                             SentryHelper::groupDbConnectionErrors($event);
+                            SentryHelper::redactRequestUrl($event);
                             return $event;
                         },
                     ],

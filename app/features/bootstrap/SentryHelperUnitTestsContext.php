@@ -46,4 +46,23 @@ class SentryHelperUnitTestsContext extends YiiContext
     {
         Assert::isEmpty($this->event->getFingerprint());
     }
+
+    #[Given('I have a Sentry event for a request to :url')]
+    public function iHaveASentryEventForARequestTo($url): void
+    {
+        $this->event = Event::createEvent();
+        $this->event->setRequest(['method' => 'PUT', 'url' => $url]);
+    }
+
+    #[When('I redact the request URL')]
+    public function iRedactTheRequestUrl(): void
+    {
+        SentryHelper::redactRequestUrl($this->event);
+    }
+
+    #[Then('the event should have the request URL :url')]
+    public function theEventShouldHaveTheRequestUrl($url): void
+    {
+        Assert::same($this->event->getRequest(), ['method' => 'PUT', 'url' => $url]);
+    }
 }

@@ -21,4 +21,13 @@ class SentryHelper
             }
         }
     }
+
+    public static function redactRequestUrl(Event $event): void
+    {
+        $request = $event->getRequest();
+        if (isset($request['url'])) {
+            $request['url'] = Utils::redactUrl($request['url']);
+            $event->setRequest($request);
+        }
+    }
 }

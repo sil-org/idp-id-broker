@@ -9,6 +9,19 @@ use yii\log\Target;
  */
 class FakeLogTarget extends Target
 {
+    /**
+     * Keep every message for the test to examine. The parent clears them when it exports, which happens at
+     * `exportInterval` and whenever `$final` is true. Yii's Dispatcher passes `$final = true` when it reports
+     * that another target failed. Unlike the parent, this never adds a context message.
+     */
+    public function collect($messages, $final)
+    {
+        $this->messages = array_merge(
+            $this->messages,
+            static::filterMessages($messages, $this->getLevels(), $this->categories, $this->except)
+        );
+    }
+
     public function export()
     {
         // No op
