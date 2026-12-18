@@ -67,6 +67,12 @@ paths:
       responses:
         '204':
           description: 'Reset created if the user exists, is active, and is not locked. No system-level errors occurred.'
+        '400':
+          description: 'The `username` is missing or blank.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -93,6 +99,12 @@ paths:
                 $ref: '#/components/schemas/ResetVerifyResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 'No reset was found with that `uuid`, or it has expired.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           description: A server-side error occurred.
           content:
@@ -288,6 +300,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       description: 'Get a list of configured MFA devices for user'
       operationId: GET_user-employee_id-mfa
       parameters:
@@ -470,11 +488,18 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '409':
           description: >-
-            An MFA of the requested type already exists. Note that this
-            would only be returned for 'totp' or 'webauthn'. The code types ('backupcode'
-            and 'manager') reuse the existing MFA and create new codes.
+            A verified MFA of type 'totp' already exists. This is only returned for 'totp':
+            the other types reuse the existing MFA. For 'webauthn', a new credential is
+            registered on it; the code types ('backupcode', 'manager', and 'recovery')
+            create new codes.
           content:
             application/json:
               schema:
@@ -517,6 +542,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: 'MFA record not found or mismatched employee_id'
           content:
@@ -565,6 +596,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: 'The MFA record was not found'
           content:
@@ -621,6 +658,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: 'No MFA record found with that `id` and `employee_id`.'
           content:
@@ -688,6 +731,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: 'No MFA record found with that `id` and `employee_id`.'
           content:
@@ -758,6 +807,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: 'No MFA record found with that `mfa_id` or no webauthn record
             found with that `id` and that `mfa_id`.'
@@ -807,7 +862,9 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: 'The MFA record was not of type webauthn'
+          description: >-
+            The MFA record was not of type webauthn, or the rpOrigin does not match
+            any of the configured values.
           content:
             application/json:
               schema:
@@ -873,6 +930,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 'No user found with the given `employee_id`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '409':
           description: 'New method matches an already existing verified method'
           content:
@@ -987,7 +1050,9 @@ paths:
     put:
       responses:
         '200':
-          description: 'Provided code matches original code'
+          description: >-
+            Provided code matches original code, or the method was already
+            verified (in which case the code is not checked).
           content:
             application/json:
               schema:
@@ -997,7 +1062,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          description: 'User not found or method not found'
+          description: 'Method not found'
           content:
             application/json:
               schema:
