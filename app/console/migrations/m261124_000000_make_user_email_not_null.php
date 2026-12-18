@@ -34,9 +34,14 @@ class m261124_000000_make_user_email_not_null extends Migration
         $this->dropColumn('{{user}}', 'expires_on');
     }
 
+    /**
+     * Restores the schema v8 needs, so v8 can run again after a failed v9 rollout. The old
+     * `expires_on` values are not restored, but every user has an email by then, and v8 treats
+     * an empty `expires_on` as "never expires".
+     */
     public function safeDown()
     {
-        echo "cannot reverse the removal of 'expires_on' from 'user' due to data loss";
-        return false;
+        $this->addColumn('{{user}}', 'expires_on', 'date null');
+        $this->alterColumn('{{user}}', 'email', 'varchar(255)');
     }
 }
