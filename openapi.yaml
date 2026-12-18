@@ -1,7 +1,7 @@
 openapi: 3.0.0
 info:
   title: ID Broker
-  version: '8'
+  version: '9'
 servers: []
 paths:
   /authentication:
