@@ -58,9 +58,9 @@ paths:
       parameters:
       - name: rpOrigin
         in: query
-        required: true
-        description: 'relying party origin'
+        description: 'The Relying Party origin URL (only needed for WebAuthn)'
         schema:
+          default: ''
           type: string
   /reset:
     post:
@@ -131,14 +131,28 @@ paths:
                   $ref: '#/components/schemas/UserResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
-      description: Get a list of the existing users.
+      description: >-
+        Get a list of users. The `username`, `email`, `search`, and `token_hash` parameters
+        limit which users are returned. If more than one of them is given, a user must match
+        all of them. If none of them is given, all users are returned.
+
+
+        To prevent an unrecognized or misspelled parameter from returning every user, any query
+        parameter other than those listed below causes an empty list to be returned.
       operationId: GET_user
       parameters:
       - name: fields
         in: query
-        description: 'A comma-delimited list of fields to include for each user.'
+        description: >-
+          A comma-delimited list of `UserResponse` property names to include for each user
+          (for example, `employee_id,username,email`). Unrecognized names are ignored. If
+          omitted, all fields are returned.
         schema:
-          default: 'uuid,employee_id,first_name,last_name,display_name,username,email,active,locked,password'
+          type: string
+      - name: mask
+        in: query
+        description: 'Accepted for backward compatibility and ignored.'
+        schema:
           type: string
       - name: username
         in: query
@@ -162,6 +176,8 @@ paths:
         description: >-
           Search the token_hash column. Only rows with `token_expiry_utc` in the future are included
           in the query.
+        schema:
+          type: string
     post:
       responses:
         '200':
@@ -521,7 +537,7 @@ paths:
       parameters:
       - name: rpOrigin
         in: query
-        description: 'The Relying Party origin url (only needed for WebAuthn)'
+        description: 'The Relying Party origin URL (only needed for WebAuthn)'
         schema:
           default: ''
           type: string
@@ -561,7 +577,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       description: >-
-        Update an MFA label.
+        Update an MFA label. If `label` is omitted or null, the MFA is not changed.
 
         Deprecated: takes the owner's `employee_id` in the request body. Removed in v9 in favor of `PUT /user/{employee_id}/mfa/{id}`, which takes `employee_id` in the path.
       deprecated: true
@@ -580,7 +596,6 @@ paths:
                   type: string
               required:
               - employee_id
-              - label
               type: object
         required: true
     delete:
@@ -687,13 +702,19 @@ paths:
           application/json:
             example:
               employee_id: '12345'
-              value: 01234987
+              value: '01234987'
             schema:
               properties:
                 employee_id:
                   type: string
                 value:
-                  type: string
+                  description: >-
+                    A string for a TOTP, backup code, manager code, or recovery code; any
+                    non-digits are removed before it is checked. For WebAuthn, the
+                    authentication credential as a JSON object (not a JSON-encoded string).
+                  oneOf:
+                  - type: string
+                  - $ref: '#/components/schemas/WebAuthnAuthenticationCredential'
               required:
               - employee_id
               - value
@@ -702,7 +723,7 @@ paths:
       parameters:
       - name: rpOrigin
         in: query
-        description: 'The Relying Party origin url (only needed for WebAuthn)'
+        description: 'The Relying Party origin URL (only needed for WebAuthn)'
         schema:
           default: ''
           type: string
@@ -760,14 +781,21 @@ paths:
           application/json:
             example:
               employee_id: '12345'
-              value: 01234987
+              value:
+                id: 'dGVzdC1jcmVkZW50aWFsLWlk'
+                rawId: 'dGVzdC1jcmVkZW50aWFsLWlk'
+                type: public-key
+                response:
+                  clientDataJSON: 'eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIn0'
+                  attestationObject: 'o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVg'
+                clientExtensionResults: {}
               label: Yubikey
             schema:
               properties:
                 employee_id:
                   type: string
                 value:
-                  type: string
+                  $ref: '#/components/schemas/WebAuthnRegistrationCredential'
                 label:
                   type: string
               required:
@@ -779,8 +807,7 @@ paths:
       parameters:
       - name: rpOrigin
         in: query
-        required: true
-        description: 'The Relying Party origin url (only needed for WebAuthn)'
+        description: 'The Relying Party origin URL (only needed for WebAuthn)'
         schema:
           default: ''
           type: string
@@ -1512,6 +1539,14 @@ components:
           type: string
         personal_email:
           type: string
+        require_mfa:
+          description: >-
+            Whether the user must use MFA. Defaults to 'no', but is always 'yes' when the
+            broker is configured to require MFA for new users.
+          enum:
+          - 'yes'
+          - 'no'
+          type: string
         hide:
           deprecated: true
           enum:
@@ -1566,6 +1601,14 @@ components:
         manager_email:
           type: string
         personal_email:
+          type: string
+        require_mfa:
+          description: >-
+            Whether the user must use MFA. A change from 'yes' to 'no' is ignored unless
+            the broker is configured to allow disabling MFA.
+          enum:
+          - 'yes'
+          - 'no'
           type: string
         hide:
           deprecated: true
@@ -1829,6 +1872,76 @@ components:
         - credentials
       additionalProperties:
         $ref: '#/components/schemas/MfaDataWebAuthn'
+    WebAuthnRegistrationCredential:
+      description: >-
+        A WebAuthn registration credential (the result of `navigator.credentials.create()`),
+        serialized as a JSON object with base64url-encoded binary values.
+      type: object
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        type:
+          type: string
+          example: public-key
+        response:
+          type: object
+          properties:
+            clientDataJSON:
+              type: string
+            attestationObject:
+              type: string
+            transports:
+              type: array
+              items:
+                type: string
+          required:
+          - clientDataJSON
+          - attestationObject
+        clientExtensionResults:
+          type: object
+      required:
+      - id
+      - rawId
+      - type
+      - response
+    WebAuthnAuthenticationCredential:
+      description: >-
+        A WebAuthn authentication credential (the result of `navigator.credentials.get()`),
+        serialized as a JSON object with base64url-encoded binary values.
+      type: object
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        type:
+          type: string
+          example: public-key
+        response:
+          type: object
+          properties:
+            clientDataJSON:
+              type: string
+            authenticatorData:
+              type: string
+            signature:
+              type: string
+            userHandle:
+              type: string
+              nullable: true
+          required:
+          - clientDataJSON
+          - authenticatorData
+          - signature
+        clientExtensionResults:
+          type: object
+      required:
+      - id
+      - rawId
+      - type
+      - response
     WebauthnResponse:
       example:
         id: 81
@@ -1898,6 +2011,7 @@ components:
       - verified
       - created
     NewEmailRequest:
+      description: 'At least one of `text_body` and `html_body` is required.'
       type: object
       properties:
         to_address:
@@ -1926,8 +2040,11 @@ components:
       required:
       - to_address
       - subject
-      - text_body
-      - html_body
+      anyOf:
+      - required:
+        - text_body
+      - required:
+        - html_body
     NewEmailCreated:
       type: object
       properties:
@@ -1957,8 +2074,6 @@ components:
         created_at:
           description: UTC epoch
           type: integer
-        error:
-          type: string
         send_after:
           description: 'message will be sent after this time (Unix epoch, UTC)'
           type: integer
@@ -1971,7 +2086,6 @@ components:
       - attempts_count
       - updated_at
       - created_at
-      - error
       - send_after
   responses:
     Unauthorized:
