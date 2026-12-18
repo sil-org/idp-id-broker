@@ -307,7 +307,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/UserMfaResponse'
+                  $ref: '#/components/schemas/MfaResponse'
         '400':
           description: 'User not found for given `employee_id`'
           content:
@@ -1393,11 +1393,16 @@ components:
           - 'no'
           type: string
         last_login_utc:
+          format: date-time
           type: string
+          nullable: true
         created_utc:
+          format: date-time
           type: string
         deactivated_utc:
+          format: date-time
           type: string
+          nullable: true
         manager_email:
           type: string
         personal_email:
@@ -1470,6 +1475,7 @@ components:
           type: object
           properties:
             created_utc:
+              format: date-time
               type: string
             expires_on:
               type: string
@@ -1489,6 +1495,7 @@ components:
           - 'no'
           type: string
         token_expiry_utc:
+          format: date-time
           type: string
           nullable: true
         token_type:
@@ -1743,8 +1750,8 @@ components:
           type: string
         label:
           description: >-
-            The user-defined label for this MFA option. Ignored for `webauthn` type, which has separate 
-            labels for each WebAuthn key in the `data` object.
+            The user-defined label for this MFA option. Ignored for `webauthn` type, which has separate
+            labels for each WebAuthn key in `data`.
           type: string
         created_utc:
           description: The time this MFA option was created, in ISO-8601 format
@@ -1759,7 +1766,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MfaDataBackupCode'
             - $ref: '#/components/schemas/MfaDataTotp'
-            - $ref: '#/components/schemas/MfaDataWebAuthn'
+            - $ref: '#/components/schemas/MfaDataWebAuthnList'
       required:
         - id
         - type
@@ -1769,8 +1776,9 @@ components:
         - data
     UserMfaResponse:
       description: >-
-        Information on a single MFA record as included in a full list of a user's MFA records. The `data` field
-        will contain different information depending on the type of MFA record.
+        Information on a single MFA record as included in a user record (`mfa.options`). The `data` field
+        will contain different information depending on the type of MFA record. WebAuthn `data` is a
+        `MfaDataWebAuthnAuthentication` object only in `POST /authentication` responses.
       type: object
       properties:
         id:
@@ -1785,8 +1793,8 @@ components:
           type: string
         label:
           description: >-
-            The user-defined label for this MFA option. Ignored for `webauthn` type, which has separate 
-            labels for each WebAuthn key in the `data` object.
+            The user-defined label for this MFA option. Ignored for `webauthn` type, which has separate
+            labels for each WebAuthn key in `data`.
           type: string
         created_utc:
           description: The time this MFA option was created, in ISO-8601 format
@@ -1819,6 +1827,7 @@ components:
     MfaDataTotp:
       description: No data is returned for existing TOTP keys, only an empty array.
       type: array
+      maxItems: 0
       items:
         type: string
     MfaDataWebAuthn:
@@ -2004,6 +2013,7 @@ components:
         verified:
           type: boolean
         created:
+          format: date-time
           type: string
       required:
       - id
