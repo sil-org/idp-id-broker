@@ -1580,10 +1580,6 @@ components:
       description: >-
         The data for WebAuthn authentication and a list of all the WebAuthn credentials in a WebAuthn MFA
         option, as returned by `POST /authentication`.
-
-
-        Deprecated: each credential is also included under a numeric key ("0", "1", ...). These numbered
-        properties will be removed in v9; use `credentials` instead.
       type: object
       properties:
         publicKey:
@@ -1597,8 +1593,6 @@ components:
             $ref: '#/components/schemas/MfaDataWebAuthn'
       required:
         - credentials
-      additionalProperties:
-        $ref: '#/components/schemas/MfaDataWebAuthn'
     WebauthnResponse:
       example:
         id: 81

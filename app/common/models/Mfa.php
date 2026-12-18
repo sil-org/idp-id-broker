@@ -103,12 +103,12 @@ class Mfa extends MfaBase
 
             /*
              * In authentication responses, `data` is an object with the `publicKey` login options, so the
-             * credentials also go under their own key. The numbered entries are deprecated there and will be
-             * removed in v9. Elsewhere, `data` stays a plain list of the credentials.
+             * credentials go under their own key. Elsewhere, `data` is a plain list of the credentials.
              */
-            $this->data = array_merge($this->data, $credentials);
             if ($this->scenario === User::SCENARIO_AUTHENTICATE) {
                 $this->data['credentials'] = $credentials;
+            } else {
+                $this->data = $credentials;
             }
         }
     }
