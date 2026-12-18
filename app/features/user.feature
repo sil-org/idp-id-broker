@@ -19,7 +19,6 @@ Feature: User
         | email           | shep_clark@example.org              |
         | manager_email   | boss_man@example.org                |
         | require_mfa     | yes                                 |
-        | hide            | yes                                 |
     When I request "/user" be created
     Then the response status code should be 200
       And the following data is returned:
@@ -33,7 +32,6 @@ Feature: User
         | active          | yes                                 |
         | locked          | no                                  |
         | manager_email   | boss_man@example.org                |
-        | hide            | yes                                 |
         | profile_review  | no                                  |
       And the uuid property should be a valid UUID
       And the following data is not returned:
@@ -55,7 +53,6 @@ Feature: User
         | manager_email       | boss_man@example.org  |
         | require_mfa         | yes                   |
         | personal_email      | NULL                  |
-        | hide                | yes                   |
         | groups              | NULL                  |
         | deactivated_utc     | NULL                  |
       And last_changed_utc should be stored as now UTC
@@ -92,7 +89,6 @@ Feature: User
         | username        | shep_clark            |
         | email           | shep_clark@example.org|
         | manager_email   | w_clark@example.org   |
-        | hide            | yes                   |
       And I request "/user" be created
       And the response status code should be 200
       And a record exists with an employee_id of "123"
@@ -108,7 +104,6 @@ Feature: User
         | active              | yes                   |
         | locked              | no                    |
         | require_mfa         | no                    |
-        | hide                | yes                   |
       And I change the <property> to <value>
     When I request "/user/123" be updated
     Then the response status code should be 200
@@ -132,8 +127,6 @@ Feature: User
       | personal_email  | my@example.org     |
       | require_mfa     | no                 |
       | require_mfa     | yes                |
-      | hide            | no                 |
-      | hide            | yes                |
       | groups          | mensa,hackers      |
 
   Scenario: update the last_login_utc of an existing user
@@ -141,7 +134,8 @@ Feature: User
     And I add a user with an employee_id of "123"
     And a record exists with an employee_id of "123"
     When I request "/user/123/update-last-login" be updated
-    Then the response status code should be "200"
+    Then the response status code should be "204"
+    And there is no response body
     And a record exists with an employee_id of "123"
     And last_login_utc should be stored as now UTC
     And the only property to change should be last_login_utc
@@ -150,15 +144,15 @@ Feature: User
     Given the requester is authorized
       And I add a user with an employee_id of "abc-123"
     When I request "<resource>" be <action>
-    Then the response status code should be 200
+    Then the response status code should be <status>
 
     Examples:
-      | resource                        | action    |
-      | /user/abc-123                   | retrieved |
-      | /user/abc-123                   | updated   |
-      | /user/abc-123/update-last-login | updated   |
-      | /user/abc-123/mfa               | retrieved |
-      | /user/abc-123/method            | retrieved |
+      | resource                        | action    | status |
+      | /user/abc-123                   | retrieved | 200    |
+      | /user/abc-123                   | updated   | 200    |
+      | /user/abc-123/update-last-login | updated   | 204    |
+      | /user/abc-123/mfa               | retrieved | 200    |
+      | /user/abc-123/method            | retrieved | 200    |
 
   Scenario: Deactivate an existing user
     Given a record does not exist with an employee_id of "123"
@@ -171,7 +165,6 @@ Feature: User
         | display_name    | Shep Clark            |
         | username        | shep_clark            |
         | email           | shep_clark@example.org|
-        | hide            | yes                   |
       And I request "/user" be created
       And the response status code should be 200
       And I change the active to no
@@ -179,6 +172,31 @@ Feature: User
     Then the response status code should be 200
       And a record exists with a active of no
       And deactivated_utc should be stored as now UTC
+
+  Scenario Outline: Attempt to act upon a user that does not exist
+    Given a record does not exist with an employee_id of "123"
+      And the requester is authorized
+      And I provide the following valid data:
+        | property        | value                 |
+        | first_name      | Shep                  |
+        | password        | Fdh2iPp9a@mxcRmw      |
+    When I request "<resource>" be <action>
+    Then the response status code should be 404
+      And the response body should contain "User not found"
+      And the user store is still empty
+
+    Examples:
+      | resource            | action    |
+      | /user/123           | retrieved |
+      | /user/123           | updated   |
+      | /user/123/password  | updated   |
+
+  Scenario: Attempt to update the last login of a user that does not exist
+    Given a record does not exist with an employee_id of "123"
+      And the requester is authorized
+    When I request "/user/123/update-last-login" be updated
+    Then the response status code should be 404
+      And the user store is still empty
 
 #TODO: consider creating a new security.feature file for all these security-related tests.
 #TODO: need to think through tests for API_ACCESS_KEYS config, i.e., need tests for ApiConsumer
@@ -692,7 +710,7 @@ Feature: User
     Then the response status code should be 200
       And the profile review date should be past
 
-  Scenario: Add a user with personal email address and no primary email address
+  Scenario: Attempt to add a user with personal email address and no primary email address
     Given a record does not exist with an employee_id of "123"
       And the requester is authorized
       And I provide the following valid data:
@@ -703,15 +721,9 @@ Feature: User
         | username        | new_guy               |
         | personal_email  | personal@example.com  |
     When I request "/user" be created
-    Then the response status code should be 200
-      And a record exists with an employee_id of "123"
-      And the following data is returned:
-        | property        | value                 |
-        | employee_id     | 123                   |
-        | email           | personal@example.com  |
-        | active          | yes                   |
-        | locked          | no                    |
-        | personal_email  | personal@example.com  |
+    Then the response status code should be 422
+      And the property message should contain "Email"
+      And a record does not exist with an employee_id of "123"
 
   Scenario: Attempt to update email to null
     Given the requester is authorized
@@ -806,7 +818,6 @@ Feature: User
         |   email          |   john_connor@example.org |
         |   active         |   yes                     |
         |   locked         |   no                      |
-        |   hide           |   no                      |
         |   profile_review |   no                      |
         |   manager_email  |   kyle_reese@example.org  |
         |   personal_email |   john_connor@example.com |
@@ -823,35 +834,6 @@ Feature: User
         |   it                 |
         |   {idpName}          |
       And the uuid property should be a valid UUID
-
-  Scenario: Fetch a user with no primary email address after user's expiration date
-    Given a record does not exist with an employee_id of "123"
-      And the requester is authorized
-      And I provide the following valid data:
-        | property        | value                 |
-        | employee_id     | 123                   |
-        | first_name      | New                   |
-        | last_name       | Guy                   |
-        | username        | new_guy               |
-        | personal_email  | personal@example.com  |
-      And I request "/user" be created
-      And I wait until after the user new_guy expiration date
-    When I request "/user/123" be retrieved
-    Then the response status code should be 200
-      And the following data is returned:
-        | property         | value                     |
-        |   employee_id    |   123                     |
-        |   username       |   new_guy                 |
-        |   email          |   personal@example.com    |
-        |   personal_email |   personal@example.com    |
-        |   active         |   no                      |
-        |   locked         |   no                      |
-      And a record exists with an employee_id of "123"
-      And the following data should be stored:
-        | property            | value              |
-        | username            | new_guy            |
-        | active              | no                 |
-        | locked              | no                 |
 
   Scenario Outline: HR notification users
     Given I create a new user with a "active" property of "<active>"

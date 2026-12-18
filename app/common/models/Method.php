@@ -220,21 +220,24 @@ class Method extends MethodBase
 
     /**
      * Create new password recovery method, normally un-verified, and send a
-     * verification message to the user. If a matching record already exists,
-     * record creation is bypassed. If `preVerified` parameter is `true`,
+     * verification message to the user. If `preVerified` parameter is `true`,
      * then the record is created pre-verified and no message is sent to the
      * user.
+     *
+     * If the user already has a method with this value (compared case-insensitively),
+     * no record is created and the existing one is returned. A verified one is
+     * returned unchanged. An unverified one has its verification restarted, which
+     * sends a new code, even when `preVerified` is `true`.
      *
      * @param integer $userId
      * @param string $value
      * @param bool $preVerified
      * @return Method
-     * @throws ConflictHttpException
      * @throws ServerErrorHttpException
      */
     public static function findOrCreate($userId, $value, $preVerified = false)
     {
-        $method = Method::findOne(['value' => $value, 'user_id' => $userId]);
+        $method = Method::findOne(['value' => mb_strtolower($value), 'user_id' => $userId]);
 
         if ($method === null) {
             $method = self::create($userId, $value, $preVerified);

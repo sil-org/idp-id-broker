@@ -25,13 +25,13 @@ class MethodController extends BaseRestController
      * Get list of Recovery Methods for given user
      * @param string $employeeId
      * @return Method[]
-     * @throws BadRequestHttpException
+     * @throws NotFoundHttpException
      */
     public function actionList(string $employeeId): array
     {
         $user = User::findOne(['employee_id' => $employeeId]);
         if ($user === null) {
-            throw new BadRequestHttpException(
+            throw new NotFoundHttpException(
                 'User not found for employeeId ' . var_export($employeeId, true),
                 1540491109
             );
@@ -43,14 +43,13 @@ class MethodController extends BaseRestController
     /**
      * Retrieve the Method record referenced by the uid and employee_id
      * @param string $uid
+     * @param string $employeeId
      * @param bool $verifiedOnly Limit query to verified methods only
      * @return Method
      * @throws NotFoundHttpException
      */
-    protected function getRequestedMethod($uid, $verifiedOnly = false)
+    protected function getRequestedMethod($uid, string $employeeId, $verifiedOnly = false)
     {
-        $employeeId = \Yii::$app->request->getBodyParam('employee_id');
-
         $user = User::findOne(['employee_id' => $employeeId]);
 
         $query = ['uid' => $uid, 'user_id' => ($user->id ?? null)];
@@ -73,23 +72,25 @@ class MethodController extends BaseRestController
     /**
      * View single Recovery Method
      * @param string $uid
+     * @param string $employeeId
      * @return Method
      * @throws NotFoundHttpException
      */
-    public function actionView($uid)
+    public function actionView($uid, string $employeeId)
     {
-        return $this->getRequestedMethod($uid, true);
+        return $this->getRequestedMethod($uid, $employeeId, true);
     }
 
     /**
-     * Create new password recovery method, normally un-verified, and send a
-     * verification message to the user. If 'created' parameter is specified,
-     * then the record is created pre-verified and no message is sent to the
-     * user.
+     * Create a new, unverified password recovery method and send a verification
+     * message to the user. If the user already has an unverified method with that
+     * value, restart its verification (a new code is sent) and return it. If the
+     * user already has a verified method with that value, respond with 409.
      *
      * @return Method
      * @throws BadRequestHttpException
      * @throws ConflictHttpException
+     * @throws NotFoundHttpException
      * @throws \Exception
      */
     public function actionCreate()
@@ -115,6 +116,14 @@ class MethodController extends BaseRestController
             throw new NotFoundHttpException(
                 'employee_id not found',
                 1540990165
+            );
+        }
+
+        $existing = Method::findOne(['user_id' => $userId, 'value' => mb_strtolower($value)]);
+        if ($existing?->isVerified()) {
+            throw new ConflictHttpException(
+                'a verified method with that value already exists',
+                1794134175
             );
         }
 
@@ -189,14 +198,15 @@ class MethodController extends BaseRestController
      * Delete method
      *
      * @param string $uid
+     * @param string $employeeId
      * @return \stdClass
      * @throws NotFoundHttpException
      * @throws ServerErrorHttpException
      * @throws \Throwable
      */
-    public function actionDelete($uid)
+    public function actionDelete($uid, string $employeeId)
     {
-        $method = $this->getRequestedMethod($uid);
+        $method = $this->getRequestedMethod($uid, $employeeId);
 
         if (!$method->delete()) {
             throw new ServerErrorHttpException('Unable to delete method', 1540673326);
@@ -208,14 +218,15 @@ class MethodController extends BaseRestController
 
     /**
      * @param string $uid
+     * @param string $employeeId
      * @return \stdClass
      * @throws NotFoundHttpException
      * @throws BadRequestHttpException
      * @throws \Exception
      */
-    public function actionResend($uid)
+    public function actionResend($uid, string $employeeId)
     {
-        $method = $this->getRequestedMethod($uid);
+        $method = $this->getRequestedMethod($uid, $employeeId);
 
         if ($method->isVerified()) {
             throw new BadRequestHttpException(\Yii::t('app', 'Method already verified'));

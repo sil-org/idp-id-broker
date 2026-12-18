@@ -132,8 +132,10 @@ class AuthenticationContext extends FeatureContext
         Assert::keyExists($credential, 'created_utc');
         Assert::keyExists($credential, 'last_used_utc');
 
-        // The deprecated numbered entries are still present, until v9
-        Assert::keyExists($data, 0, 'WebAuthn MFA data is missing the deprecated numbered entry');
-        Assert::eq($data[0], $credential);
+        // The numbered entries that v8 also included were removed in v9
+        Assert::isEmpty(
+            array_filter(array_keys($data), 'is_int'),
+            'WebAuthn MFA data should not contain numbered entries'
+        );
     }
 }

@@ -219,19 +219,28 @@ class ResetContext extends UnitTestsContext
         Assert::notEq($toName, $this->tempUser->getDisplayName(), 'user name on to line');
     }
 
-    #[Given('there is a user in the database with only a personal email :email')]
-    public function thereIsAUserInTheDatabaseWithOnlyAPersonalEmail($email): void
+    #[Given('there is a user in the database whose primary email :email is also a lowercase password recovery email')]
+    public function thereIsAUserWhosePrimaryEmailIsAlsoALowercaseRecoveryEmail($email): void
     {
-        $this->tempUser = $this->createNewUserInDatabase('unit_test', ['email' => null, 'personal_email' => $email]);
+        $this->tempUser = $this->createNewUserInDatabase('unit_test', ['email' => $email]);
+        $this->createMethodBypassingValidation(mb_strtolower($email));
     }
 
     #[Given('the user\'s primary email is also a password recovery email')]
     public function theUsersPrimaryEmailIsAlsoAPasswordRecoveryEmail(): void
     {
-        // Validation rejects this now, but older rows exist, and a later change to `email` can make one.
+        $this->createMethodBypassingValidation($this->tempUser->email);
+    }
+
+    /**
+     * Give the temp user a verified recovery method matching their primary email. Validation
+     * rejects this now, but older rows exist, and a later change to `email` can make one.
+     */
+    private function createMethodBypassingValidation(string $value): void
+    {
         $this->createMethod('placeholder@example.com', 1, $this->tempUser);
         $method = Method::findOne(['user_id' => $this->tempUser->id, 'value' => 'placeholder@example.com']);
-        $method->updateAttributes(['value' => $this->tempUser->email]);
+        $method->updateAttributes(['value' => $value]);
         $this->tempUser->refresh();
     }
 }
