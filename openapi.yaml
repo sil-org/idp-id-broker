@@ -3,6 +3,8 @@ info:
   title: ID Broker
   version: '8'
 servers: []
+security:
+- AuthzBearerToken: []
 paths:
   /authentication:
     post:
@@ -24,6 +26,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           description: The rpOrigin does not match any of the configured values.
           content:
@@ -54,21 +58,23 @@ paths:
       parameters:
       - name: rpOrigin
         in: query
-        required: true
-        description: 'relying party origin'
+        description: 'The Relying Party origin URL (only needed for WebAuthn)'
         schema:
+          default: ''
           type: string
   /reset:
     post:
       responses:
         '204':
           description: 'Reset created if the user exists, is active, and is not locked. No system-level errors occurred.'
-        '401':
-          description: 'Unauthorized'
+        '400':
+          description: 'The `username` is missing or blank.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           description: 'A server-side error occurred.'
           content:
@@ -91,6 +97,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ResetVerifyResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 'No reset was found with that `uuid`, or it has expired.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           description: A server-side error occurred.
           content:
@@ -115,14 +129,30 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/UserResponse'
-      description: Get a list of the existing users.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      description: >-
+        Get a list of users. The `username`, `email`, `search`, and `token_hash` parameters
+        limit which users are returned. If more than one of them is given, a user must match
+        all of them. If none of them is given, all users are returned.
+
+
+        To prevent an unrecognized or misspelled parameter from returning every user, any query
+        parameter other than those listed below causes an empty list to be returned.
       operationId: GET_user
       parameters:
       - name: fields
         in: query
-        description: 'A comma-delimited list of fields to include for each user.'
+        description: >-
+          A comma-delimited list of `UserResponse` property names to include for each user
+          (for example, `employee_id,username,email`). Unrecognized names are ignored. If
+          omitted, all fields are returned.
         schema:
-          default: 'uuid,employee_id,first_name,last_name,display_name,username,email,active,locked,password'
+          type: string
+      - name: mask
+        in: query
+        description: 'Accepted for backward compatibility and ignored.'
+        schema:
           type: string
       - name: username
         in: query
@@ -146,6 +176,8 @@ paths:
         description: >-
           Search the token_hash column. Only rows with `token_expiry_utc` in the future are included
           in the query.
+        schema:
+          type: string
     post:
       responses:
         '200':
@@ -154,6 +186,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '422':
           description: The given user data does not satisfy some validation rule.
           content:
@@ -186,6 +220,8 @@ paths:
                 $ref: '#/components/schemas/UserResponse'
         '204':
           description: 'No user record was found with that `employee_id`.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
       description: 'Get information about a specific user.'
       operationId: GET_user-employee_id
     put:
@@ -200,6 +236,8 @@ paths:
                 $ref: '#/components/schemas/UserResponse'
         '204':
           description: 'No user record was found with that `employee_id`.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '422':
           description: 'The given user data does not satisfy some validation rule.'
           content:
@@ -245,6 +283,8 @@ paths:
                 required:
                 - employee_id
                 - last_login_utc
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           description: 'Not found. The user with the specified `employeeId` was not found.'
         '500':
@@ -267,9 +307,17 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/UserMfaResponse'
+                  $ref: '#/components/schemas/MfaResponse'
         '400':
           description: 'User not found for given `employee_id`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
           content:
             application/json:
               schema:
@@ -306,6 +354,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
       description: 'Get a list of verified and unverified recovery methods for user'
       operationId: GET_user-employee_id-method
     parameters:
@@ -325,6 +375,8 @@ paths:
                 $ref: '#/components/schemas/UserResponse'
         '204':
           description: 'No user record was found with that `employee_id`.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '409':
           description: 'A recently-used password was given.'
           content:
@@ -381,6 +433,8 @@ paths:
       responses:
         '204':
           description: 'The `password` is valid for the user with the given `employee_id`.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           description: 'No user found with given `employee_id`.'
           content:
@@ -448,11 +502,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '409':
           description: >-
-            An MFA of the requested type already exists. Note that this
-            would only be returned for 'totp' or 'webauthn'. The code types ('backupcode'
-            and 'manager') reuse the existing MFA and create new codes.
+            A verified MFA of type 'totp' already exists. This is only returned for 'totp':
+            the other types reuse the existing MFA. For 'webauthn', a new credential is
+            registered on it; the code types ('backupcode', 'manager', and 'recovery')
+            create new codes.
           content:
             application/json:
               schema:
@@ -474,7 +537,7 @@ paths:
       parameters:
       - name: rpOrigin
         in: query
-        description: 'The Relying Party origin url (only needed for WebAuthn)'
+        description: 'The Relying Party origin URL (only needed for WebAuthn)'
         schema:
           default: ''
           type: string
@@ -493,6 +556,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: 'MFA record not found or mismatched employee_id'
           content:
@@ -506,7 +577,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       description: >-
-        Update an MFA label.
+        Update an MFA label. If `label` is omitted or null, the MFA is not changed.
 
         Deprecated: takes the owner's `employee_id` in the request body. Removed in v9 in favor of `PUT /user/{employee_id}/mfa/{id}`, which takes `employee_id` in the path.
       deprecated: true
@@ -525,7 +596,6 @@ paths:
                   type: string
               required:
               - employee_id
-              - label
               type: object
         required: true
     delete:
@@ -535,6 +605,14 @@ paths:
         '400':
           description: '`employee_id` was not provided or it did not match an employee
             record'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
           content:
             application/json:
               schema:
@@ -593,6 +671,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: 'No MFA record found with that `id` and `employee_id`.'
           content:
@@ -616,13 +702,19 @@ paths:
           application/json:
             example:
               employee_id: '12345'
-              value: 01234987
+              value: '01234987'
             schema:
               properties:
                 employee_id:
                   type: string
                 value:
-                  type: string
+                  description: >-
+                    A string for a TOTP, backup code, manager code, or recovery code; any
+                    non-digits are removed before it is checked. For WebAuthn, the
+                    authentication credential as a JSON object (not a JSON-encoded string).
+                  oneOf:
+                  - type: string
+                  - $ref: '#/components/schemas/WebAuthnAuthenticationCredential'
               required:
               - employee_id
               - value
@@ -631,7 +723,7 @@ paths:
       parameters:
       - name: rpOrigin
         in: query
-        description: 'The Relying Party origin url (only needed for WebAuthn)'
+        description: 'The Relying Party origin URL (only needed for WebAuthn)'
         schema:
           default: ''
           type: string
@@ -654,6 +746,14 @@ paths:
           description: >-
             Value provided failed verification or was unacceptable for
             some other reason (such as an invalid `employee_id`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
           content:
             application/json:
               schema:
@@ -681,14 +781,21 @@ paths:
           application/json:
             example:
               employee_id: '12345'
-              value: 01234987
+              value:
+                id: 'dGVzdC1jcmVkZW50aWFsLWlk'
+                rawId: 'dGVzdC1jcmVkZW50aWFsLWlk'
+                type: public-key
+                response:
+                  clientDataJSON: 'eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIn0'
+                  attestationObject: 'o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVg'
+                clientExtensionResults: {}
               label: Yubikey
             schema:
               properties:
                 employee_id:
                   type: string
                 value:
-                  type: string
+                  $ref: '#/components/schemas/WebAuthnRegistrationCredential'
                 label:
                   type: string
               required:
@@ -700,8 +807,7 @@ paths:
       parameters:
       - name: rpOrigin
         in: query
-        required: true
-        description: 'The Relying Party origin url (only needed for WebAuthn)'
+        description: 'The Relying Party origin URL (only needed for WebAuthn)'
         schema:
           default: ''
           type: string
@@ -722,6 +828,14 @@ paths:
                 $ref: '#/components/schemas/WebauthnResponse'
         '400':
           description: 'Missing or blank label value or invalid employee_id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'The rpOrigin does not match any of the configured values.'
           content:
             application/json:
               schema:
@@ -772,8 +886,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: 'The MFA record was not of type webauthn'
+          description: >-
+            The MFA record was not of type webauthn, or the rpOrigin does not match
+            any of the configured values.
           content:
             application/json:
               schema:
@@ -837,6 +955,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 'No user found with the given `employee_id`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '409':
           description: 'New method matches an already existing verified method'
           content:
@@ -877,6 +1003,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MethodResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           description: 'User not found or method not found'
           content:
@@ -906,6 +1034,8 @@ paths:
       responses:
         '204':
           description: 'Recovery method found and deleted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           description: 'User not found or method not found'
           content:
@@ -947,15 +1077,19 @@ paths:
     put:
       responses:
         '200':
-          description: 'Provided code matches original code'
+          description: >-
+            Provided code matches original code, or the method was already
+            verified (in which case the code is not checked).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MethodResponse'
         '400':
           description: 'Missing or invalid code'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: 'User not found or method not found'
+          description: 'Method not found'
           content:
             application/json:
               schema:
@@ -1012,6 +1146,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           description: 'User not found or method not found'
           content:
@@ -1053,18 +1189,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/NewEmailCreated'
         '401':
-          description: >-
-            The request was either missing the Authorization header or
-            used an invalid token.
-          content:
-            application/json:
-              example:
-                name: Unauthorized
-                message: Your request was made with invalid credentials.
-                code: 0
-                status: 401
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Unauthorized'
         '422':
           description: 'The request data does not satisfy some validation rule.'
           content:
@@ -1099,6 +1224,28 @@ paths:
             schema:
               $ref: '#/components/schemas/NewEmailRequest'
         required: true
+  /site/status:
+    get:
+      responses:
+        '204':
+          description: >-
+            The database connection succeeded and the emailer, TOTP, and WebAuthn
+            components loaded. Only the database is contacted; the other components
+            are checked for valid configuration, not for availability.
+        '500':
+          description: >-
+            The database connection failed, or the emailer, TOTP, or WebAuthn
+            component could not be loaded (for example, because of invalid
+            configuration).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: >-
+        Health check. Does not require authentication. Does not check whether the email
+        service or the MFA API is reachable.
+      operationId: GET_site-status
+      security: []
 components:
   schemas:
     Authentication:
@@ -1246,11 +1393,16 @@ components:
           - 'no'
           type: string
         last_login_utc:
+          format: date-time
           type: string
+          nullable: true
         created_utc:
+          format: date-time
           type: string
         deactivated_utc:
+          format: date-time
           type: string
+          nullable: true
         manager_email:
           type: string
         personal_email:
@@ -1323,6 +1475,7 @@ components:
           type: object
           properties:
             created_utc:
+              format: date-time
               type: string
             expires_on:
               type: string
@@ -1342,6 +1495,7 @@ components:
           - 'no'
           type: string
         token_expiry_utc:
+          format: date-time
           type: string
           nullable: true
         token_type:
@@ -1391,6 +1545,14 @@ components:
         manager_email:
           type: string
         personal_email:
+          type: string
+        require_mfa:
+          description: >-
+            Whether the user must use MFA. Defaults to 'no', but is always 'yes' when the
+            broker is configured to require MFA for new users.
+          enum:
+          - 'yes'
+          - 'no'
           type: string
         hide:
           deprecated: true
@@ -1446,6 +1608,14 @@ components:
         manager_email:
           type: string
         personal_email:
+          type: string
+        require_mfa:
+          description: >-
+            Whether the user must use MFA. A change from 'yes' to 'no' is ignored unless
+            the broker is configured to allow disabling MFA.
+          enum:
+          - 'yes'
+          - 'no'
           type: string
         hide:
           deprecated: true
@@ -1580,8 +1750,8 @@ components:
           type: string
         label:
           description: >-
-            The user-defined label for this MFA option. Ignored for `webauthn` type, which has separate 
-            labels for each WebAuthn key in the `data` object.
+            The user-defined label for this MFA option. Ignored for `webauthn` type, which has separate
+            labels for each WebAuthn key in `data`.
           type: string
         created_utc:
           description: The time this MFA option was created, in ISO-8601 format
@@ -1596,7 +1766,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MfaDataBackupCode'
             - $ref: '#/components/schemas/MfaDataTotp'
-            - $ref: '#/components/schemas/MfaDataWebAuthn'
+            - $ref: '#/components/schemas/MfaDataWebAuthnList'
       required:
         - id
         - type
@@ -1606,8 +1776,9 @@ components:
         - data
     UserMfaResponse:
       description: >-
-        Information on a single MFA record as included in a full list of a user's MFA records. The `data` field
-        will contain different information depending on the type of MFA record.
+        Information on a single MFA record as included in a user record (`mfa.options`). The `data` field
+        will contain different information depending on the type of MFA record. WebAuthn `data` is a
+        `MfaDataWebAuthnAuthentication` object only in `POST /authentication` responses.
       type: object
       properties:
         id:
@@ -1622,8 +1793,8 @@ components:
           type: string
         label:
           description: >-
-            The user-defined label for this MFA option. Ignored for `webauthn` type, which has separate 
-            labels for each WebAuthn key in the `data` object.
+            The user-defined label for this MFA option. Ignored for `webauthn` type, which has separate
+            labels for each WebAuthn key in `data`.
           type: string
         created_utc:
           description: The time this MFA option was created, in ISO-8601 format
@@ -1656,6 +1827,7 @@ components:
     MfaDataTotp:
       description: No data is returned for existing TOTP keys, only an empty array.
       type: array
+      maxItems: 0
       items:
         type: string
     MfaDataWebAuthn:
@@ -1709,6 +1881,76 @@ components:
         - credentials
       additionalProperties:
         $ref: '#/components/schemas/MfaDataWebAuthn'
+    WebAuthnRegistrationCredential:
+      description: >-
+        A WebAuthn registration credential (the result of `navigator.credentials.create()`),
+        serialized as a JSON object with base64url-encoded binary values.
+      type: object
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        type:
+          type: string
+          example: public-key
+        response:
+          type: object
+          properties:
+            clientDataJSON:
+              type: string
+            attestationObject:
+              type: string
+            transports:
+              type: array
+              items:
+                type: string
+          required:
+          - clientDataJSON
+          - attestationObject
+        clientExtensionResults:
+          type: object
+      required:
+      - id
+      - rawId
+      - type
+      - response
+    WebAuthnAuthenticationCredential:
+      description: >-
+        A WebAuthn authentication credential (the result of `navigator.credentials.get()`),
+        serialized as a JSON object with base64url-encoded binary values.
+      type: object
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        type:
+          type: string
+          example: public-key
+        response:
+          type: object
+          properties:
+            clientDataJSON:
+              type: string
+            authenticatorData:
+              type: string
+            signature:
+              type: string
+            userHandle:
+              type: string
+              nullable: true
+          required:
+          - clientDataJSON
+          - authenticatorData
+          - signature
+        clientExtensionResults:
+          type: object
+      required:
+      - id
+      - rawId
+      - type
+      - response
     WebauthnResponse:
       example:
         id: 81
@@ -1771,6 +2013,7 @@ components:
         verified:
           type: boolean
         created:
+          format: date-time
           type: string
       required:
       - id
@@ -1778,6 +2021,7 @@ components:
       - verified
       - created
     NewEmailRequest:
+      description: 'At least one of `text_body` and `html_body` is required.'
       type: object
       properties:
         to_address:
@@ -1806,8 +2050,11 @@ components:
       required:
       - to_address
       - subject
-      - text_body
-      - html_body
+      anyOf:
+      - required:
+        - text_body
+      - required:
+        - html_body
     NewEmailCreated:
       type: object
       properties:
@@ -1837,8 +2084,6 @@ components:
         created_at:
           description: UTC epoch
           type: integer
-        error:
-          type: string
         send_after:
           description: 'message will be sent after this time (Unix epoch, UTC)'
           type: integer
@@ -1851,17 +2096,28 @@ components:
       - attempts_count
       - updated_at
       - created_at
-      - error
       - send_after
-  responses: {}
+  responses:
+    Unauthorized:
+      description: >-
+        The request was either missing the Authorization header or
+        used an invalid token.
+      content:
+        application/json:
+          example:
+            name: Unauthorized
+            message: Your request was made with invalid credentials.
+            code: 0
+            status: 401
+          schema:
+            $ref: '#/components/schemas/Error'
   parameters: {}
   examples: {}
   requestBodies: {}
   headers: {}
   securitySchemes:
     AuthzBearerToken:
-      type: apiKey
-      in: header
-      name: Authorization
+      type: http
+      scheme: bearer
   links: {}
   callbacks: {}
